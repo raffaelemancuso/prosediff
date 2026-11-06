@@ -90,7 +90,6 @@ def test_arguments_prefill_two_files_or_folders(tmp_path, mode):
         (["x.txt", "y.txt"], "two Markdown, Word or OpenDocument files"),
         (["", "v1.md"], "or two folders"),  # a folder and a file
         (["a", "b", "c"], "Give one git repository"),
-        ([""], "Not a git repository"),  # tmp_path itself
     ],
 )
 def test_unusable_arguments_are_ignored(tmp_path, args, message):
@@ -98,6 +97,19 @@ def test_unusable_arguments_are_ignored(tmp_path, args, message):
     why, the remembered settings kept."""
     s, note = settings_from_args([str(tmp_path / a) for a in args], Settings(repo="kept"))
     assert message in note and s.repo == "kept"
+
+
+def test_a_folder_in_no_repository_is_the_old_folder(tmp_path):
+    """One folder in no git repository (Explorer's context menu gives one
+    path) fills in the folders tab as the old folder, the new one left empty
+    to choose, whatever was remembered; the output is the default."""
+    backup = tmp_path / "backup with spaces"
+    backup.mkdir()
+    remembered = Settings(mode="git", repo="kept", new_folder="remembered", output="elsewhere.html")
+    s, note = settings_from_args([str(backup)], remembered)
+    assert note == "" and s.mode == "folders"
+    assert (s.old_folder, s.new_folder, s.output) == (str(backup), "", "")
+    assert s.repo == "kept" and remembered.new_folder == "remembered"
 
 
 def test_one_file_fills_in_the_one_file_tab(tmp_path):

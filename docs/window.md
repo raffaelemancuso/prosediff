@@ -9,6 +9,9 @@ installed with prosediff), and follow its light or dark mode.
 
 - `prosediff-gui REPOSITORY` opens it with a git repository filled in (or
   the repository a folder belongs to).
+- `prosediff-gui FOLDER`, a folder in no git repository (a backup, say,
+  opened from Explorer's context menu), opens it on the **Folders** tab
+  with the folder as the old one; choose the new one.
 - `prosediff-gui FILE.docx` (or `.odt`, `.md`) opens it on the **One file**
   tab, the file filled in, to review it alone.
 - `prosediff-gui NAME.ai.json` (any `.json` file) opens it on the

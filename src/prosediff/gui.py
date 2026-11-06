@@ -281,7 +281,10 @@ def settings_from_args(args: list[str], base: Settings) -> tuple[Settings, str]:
     """The settings to open the window with, given its command-line arguments.
 
     One argument that is a git repository (or a folder inside one) fills in
-    the repository, the sides starting from their defaults; one Markdown,
+    the repository, the sides starting from their defaults; one folder in no
+    repository (a backup, opened from Explorer's context menu, which gives
+    one path) fills in the folders tab as the old folder, the new one left
+    to choose; one Markdown,
     Word or OpenDocument file fills in the One file tab, to review it alone;
     one JSON file (the NAME.ai.json saved beside a report) the Rebuild tab;
     two such files fill in the files tab, two
@@ -304,7 +307,10 @@ def settings_from_args(args: list[str], base: Settings) -> tuple[Settings, str]:
             try:
                 repo = git.Repo(path, search_parent_directories=True)
             except (git.InvalidGitRepositoryError, git.NoSuchPathError):
-                return s, f"Not a git repository: {path}"
+                s.mode = "folders"
+                s.old_folder, s.new_folder = str(path.resolve()), ""
+                s.output = ""  # into the new one, once chosen (App.follow_sides)
+                return s, ""
             s.mode = "git"
             s.repo = str(Path(repo.working_tree_dir or path))
             s.base = s.target = ""  # start from the defaults
@@ -2335,9 +2341,10 @@ def show_error(text: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """prosediff-gui [REPOSITORY | FILE | OLD NEW | PROJECT]: the window,
-    prefilled from the arguments when they are a git repository, Markdown,
-    Word or OpenDocument files, or two folders; one file fills in the One
+    """prosediff-gui [REPOSITORY | FOLDER | FILE | OLD NEW | PROJECT]: the
+    window, prefilled from the arguments when they are a git repository,
+    Markdown, Word or OpenDocument files, or folders; one folder in no git
+    repository fills in the folders tab as the old folder; one file fills in the One
     file tab, to review it alone, one JSON file (NAME.ai.json) the Rebuild
     tab, and a project (NAME.prosediff) opens it.
     Arguments that are none of these are reported in an error window, with
@@ -2360,7 +2367,7 @@ def main(argv: list[str] | None = None) -> None:
     if note:
         show_error(
             f"{note}\n\n{received(args)}\n\n"
-            "Usage: prosediff-gui [REPOSITORY | FILE | OLD NEW | PROJECT.prosediff]"
+            "Usage: prosediff-gui [REPOSITORY | FOLDER | FILE | OLD NEW | PROJECT.prosediff]"
         )
         sys.exit(2)
     import webview
