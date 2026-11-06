@@ -197,6 +197,42 @@ def test_the_ai_chosen_from_its_list_lists_its_models(browser, tmp_path):
     assert page.locator(".combo .menu").is_visible()
 
 
+def test_a_combo_menu_does_not_lengthen_the_page(browser, tmp_path, monkeypatch):
+    """A combo's menu is fixed to the window: opened near the bottom of the
+    page, it does not lengthen it (which showed the page's scrollbar), and
+    it stays inside the window, above its field when there is more room."""
+    monkeypatch.setattr(gui, "providers", lambda: [f"provider{k}" for k in range(30)])
+    app = gui.App(Ui(), gui.Settings(mode="folders"))
+    app.settle()
+    page = open_screen(browser, tmp_path, app)
+    page.set_viewport_size({"width": 940, "height": 1600})
+    # the window made as tall as the page holds, as one opened to fit it:
+    # the page (main) shows no scrollbar, and ends just below the AI card
+    spare = page.evaluate(
+        """() => { const m = document.querySelector('main');
+        const shown = Array.from(m.children).filter(c => c.offsetParent !== null);
+        const end = Math.max(...shown.map(c => c.getBoundingClientRect().bottom
+            + parseFloat(getComputedStyle(c).marginBottom)));
+        const pad = parseFloat(getComputedStyle(m).paddingBottom);
+        return m.getBoundingClientRect().bottom - end - pad; }"""
+    )
+    height = 1600 - int(spare)
+    page.set_viewport_size({"width": 940, "height": height})
+    tall = page.evaluate("document.querySelector('main').scrollHeight")
+    page.click("#f-ai + button")
+    menu = page.locator(".combo .menu")
+    assert menu.is_visible()
+    assert page.evaluate("document.querySelector('main').scrollHeight") == tall
+    box, field = menu.bounding_box(), page.locator("#f-ai").bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= height
+    below = height - (field["y"] + field["height"])
+    assert (box["y"] > field["y"]) == (below >= field["y"])  # the side with more room
+    # the window made short, the menu follows its field, still inside it
+    page.set_viewport_size({"width": 940, "height": 700})
+    box = menu.bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= 700
+
+
 def test_the_instructions_written_in_a_dialog(browser, tmp_path):
     """The pencil opens prosediff's prompts and the instructions in large
     boxes: OK keeps what was written, the prompts left as prosediff's kept

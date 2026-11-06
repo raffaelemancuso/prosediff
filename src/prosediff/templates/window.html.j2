@@ -107,7 +107,10 @@ label.switch input:checked::after { left: 15px; }
 .combo > button { border: 1px solid var(--border); border-left: 0; border-radius: 0 6px 6px 0;
   background: var(--panel); color: var(--fg); padding: 0 6px; cursor: pointer; }
 .combo.short { width: 12em; }
-.combo .menu { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin: 2px 0 0;
+/* The menu is fixed to the window, placed by placeMenu: inside the page
+   that scrolls (main), one that went past its bottom lengthened it and
+   showed the page's scrollbar. */
+.combo .menu { position: fixed; z-index: 50; margin: 0;
   padding: 4px 0; list-style: none; max-height: 18em; overflow: auto; background: var(--bg);
   border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 12em; }
 .combo .menu li { padding: 3px 10px; cursor: pointer; white-space: nowrap; overflow: hidden;
@@ -639,8 +642,40 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
     // its scrollbar pressed, the field keeps the focus: its blur would close it
     menu.addEventListener("mousedown", function (e) { e.preventDefault(); });
     input.parentNode.appendChild(menu);
+    placeMenu(menu);
     var at = $(".at", menu);
-    if (at) at.scrollIntoView({ block: "nearest" });
+    if (at) reveal(menu, at);
+  }
+  // A menu below its field, as wide, or above it when there is more room
+  // there; no taller than the room in the window.
+  var MENU_GAP = 2, MENU_MARGIN = 6;
+  function placeMenu(menu) {
+    var r = menu.parentNode.getBoundingClientRect();
+    menu.style.maxHeight = "";
+    menu.style.width = r.width + "px";
+    var cap = parseFloat(getComputedStyle(menu).maxHeight) || Infinity;
+    var below = window.innerHeight - r.bottom - MENU_GAP - MENU_MARGIN;
+    var above = r.top - MENU_GAP - MENU_MARGIN;
+    var up = menu.scrollHeight > below && above > below;
+    menu.style.maxHeight = Math.max(0, Math.min(cap, up ? above : below)) + "px";
+    var left = Math.min(r.left, window.innerWidth - menu.offsetWidth - MENU_MARGIN);
+    menu.style.left = Math.max(MENU_MARGIN, left) + "px";
+    menu.style.top = (up ? r.top - MENU_GAP - menu.offsetHeight : r.bottom + MENU_GAP) + "px";
+  }
+  // the page or a dialog scrolled, the window resized: the menu follows its field
+  document.addEventListener("scroll", function (e) {
+    if (!(e.target.classList && e.target.classList.contains("menu"))) {
+      all(".combo .menu").forEach(placeMenu);
+    }
+  }, true);
+  window.addEventListener("resize", function () { all(".combo .menu").forEach(placeMenu); });
+  // A choice brought into view by scrolling the menu alone: scrollIntoView
+  // would scroll the page too.
+  function reveal(menu, li) {
+    if (li.offsetTop < menu.scrollTop) menu.scrollTop = li.offsetTop;
+    else if (li.offsetTop + li.offsetHeight > menu.scrollTop + menu.clientHeight) {
+      menu.scrollTop = li.offsetTop + li.offsetHeight - menu.clientHeight;
+    }
   }
   all(".combo").forEach(function (combo) {
     var input = $("input", combo), drop = el("button");
@@ -668,7 +703,7 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
         e.preventDefault();
         at = Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
         items.forEach(function (li, k) { li.classList.toggle("at", k === at); });
-        items[at].scrollIntoView({ block: "nearest" });
+        reveal(menu, items[at]);
       } else if (e.key === "Enter" && at >= 0) {
         e.preventDefault();
         e.stopPropagation();
