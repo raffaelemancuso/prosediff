@@ -140,6 +140,21 @@ them to `%APPDATA%\prosediff\gui.json` (elsewhere, under
 option back, except what is compared and where the output goes. Of the
 moved-passage values, only those changed from the defaults are saved.
 
+## Logs
+
+The progress log shows each stage and, comparing, each file as it is read
+(`File 2 of 4: paper.docx`). prosediff also keeps a log of its own, for
+finding out afterwards what a run did and why it failed, in
+`%APPDATA%\prosediff\logs` (elsewhere, under `$XDG_CONFIG_HOME` or
+`~/.config`; the variable `PROSEDIFF_LOG_DIR` names another folder):
+
+- `prosediff.log`: each run, from the window or the command line, with
+  how it was called (the arguments, the window's settings), its stages and
+  files, and its end: the result, or the error with its traceback. Past
+  2 MB it is moved to `prosediff.log.1`.
+- `last_run.json`: the last run alone, with every option it was given, to
+  run it again.
+
 ## Projects
 
 The **File** menu saves and opens projects (`NAME.prosediff`, a JSON

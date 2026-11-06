@@ -103,3 +103,5 @@ def history_apart(tmp_path_factory, monkeypatch):
 
     folder = tmp_path_factory.mktemp("settings")
     monkeypatch.setattr(prosediff.history, "config_dir", lambda: folder)
+    # the log too, also in the processes a test starts (the window's job)
+    monkeypatch.setenv("PROSEDIFF_LOG_DIR", str(folder / "logs"))

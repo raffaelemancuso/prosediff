@@ -42,6 +42,7 @@ from typing import Protocol
 
 import git
 
+from prosediff import debuglog
 from prosediff.assess import (
     ASSESS_TIMEOUT,
     CLAUDE_DEFAULT,
@@ -558,6 +559,7 @@ def run_job(s: Settings, messages, replies) -> None:
     sent as ("preview", path), and the window's answer, whether the AI
     assesses, read from replies."""
     invisible_console()  # its console programs open no window either
+    debuglog.started("gui", [], s)  # the settings kept, to run it again
 
     def approve(path: Path) -> bool:
         messages.put(("preview", path))
@@ -566,22 +568,29 @@ def run_job(s: Settings, messages, replies) -> None:
         except queue.Empty:
             return False
 
+    def told(stage: str) -> None:
+        debuglog.stage(stage)
+        messages.put(("stage", stage))
+
     try:
         run, saved = rebuild_run(s, messages) if s.mode == "rebuild" else (run_of(s), None)
         done = execute(
             run,
-            lambda stage: messages.put(("stage", stage)),
+            told,
             approve if s.assess_preview else None,
             live=lambda detail, news: messages.put(("live", (detail, news))),
             saved=saved,
         )
     except JOB_ERRORS as e:
+        debuglog.failed(e)
         messages.put(("error", str(e) or type(e).__name__))
         return
     except Exception as e:  # a bug: said rather than left unanswered
+        debuglog.failed(e)
         messages.put(("error", f"{type(e).__name__}: {e}"))
         return
     c, counts = done.comparison, done.comparison.counts
+    debuglog.finished(f"{done.path}: {len(c.files)} files, +{counts.additions} -{counts.deletions}")
     result = JobResult(
         done.path,
         len(c.files),
@@ -1735,6 +1744,7 @@ class App:
         """Stop the comparison running, and all it started."""
         if self.job is None:
             return
+        debuglog.write(f"end cancelled, process {self.job.pid} stopped")
         stop_process_tree(self.job.pid)
         self.finish_job()
         self.status = "Cancelled."
@@ -1786,6 +1796,7 @@ class App:
                         code = job.exitcode
                         self.finish_job()
                         self.status = "Not compared."
+                    debuglog.write(f"end no result, process {job.pid} exit code {code}")
                     self.ui.alert(
                         "error", f"The comparison stopped without a result (exit code {code})."
                     )
@@ -2362,6 +2373,10 @@ def main(argv: list[str] | None = None) -> None:
             settings, note = load_settings(), str(e)
     else:
         settings, note = settings_from_args(args, load_settings())
+    debuglog.write(
+        f"--- window opened, prosediff-gui argv {json.dumps(args, ensure_ascii=False)}"
+        + (f"; refused: {note}" if note else f"; tab {settings.mode}")
+    )
     invisible_console()
     own_taskbar_button()
     if note:

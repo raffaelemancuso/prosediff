@@ -11,6 +11,7 @@ from pathlib import Path
 
 import git
 
+from prosediff import debuglog
 from prosediff.assess import (
     ASSESS_TIMEOUT,
     CONTEXTS,
@@ -536,6 +537,24 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The command line, as run (_main), noted in prosediff's log
+    (prosediff.debuglog): its arguments, its stages, and its exit status,
+    or the error that stopped it, with its traceback."""
+    args = sys.argv[1:] if argv is None else list(argv)
+    debuglog.started("cli", args)
+    try:
+        code = _main(argv)
+    except SystemExit as e:  # argparse: --help, --version, arguments refused
+        debuglog.finished(f"exit status {e.code}")
+        raise
+    except BaseException as e:
+        debuglog.failed(e)
+        raise
+    debuglog.finished(f"exit status {code}")
+    return code
+
+
+def _main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     args = ap.parse_intermixed_args(argv)
 
@@ -702,7 +721,8 @@ def _say_checks(done) -> None:
 
 
 def _fail(message: str) -> int:
-    """An error on stderr; the exit status of a run that failed."""
+    """An error on stderr, and in the log; the exit status of a run that failed."""
+    debuglog.write(f"failed: {message}")
     _said_live.end()
     print(f"{PROG}: {message}", file=sys.stderr)
     return 1
@@ -714,7 +734,9 @@ def _verdict(a: Assessment) -> str:
 
 
 def _say(stage: str) -> None:
-    """A stage of the run, on stderr: only asking the AI, which takes long."""
+    """A stage of the run, in the log; on stderr only asking the AI, which
+    takes long."""
+    debuglog.stage(stage)
     _said_live.end()
     if stage.startswith("Asking"):
         stage = stage.replace("…", "...")
