@@ -215,22 +215,25 @@ def test_settings_are_remembered(tmp_path):
 
 
 def test_the_stages_are_told(tmp_path):
-    """The run tells each stage as it starts: both comparisons, then the
-    report."""
+    """The run tells each stage as it starts: both comparisons, each with
+    the files it reads, then the report."""
     old, new = two_files(tmp_path, "One.\n", "Two.\n")
     stages = []
     execute(
         run_of(Settings(mode="files", old=str(old), new=str(new), open_page=False)), stages.append
     )
+    read = f"File 1 of 1: {new.name}"
     assert stages == [
         "Comparing paragraph by paragraph…",
+        read,
         "Comparing sentence by sentence…",
+        read,
         "Writing the report…",
     ]
     stages.clear()
     s = Settings(mode="files", old=str(old), new=str(new), output_format="wdiff")
     execute(run_of(s), stages.append)
-    assert stages == ["Comparing…", "Writing the diff…"]
+    assert stages == ["Comparing…", read, "Writing the diff…"]
 
 
 def test_the_ai_reads_only_an_approved_preview(tmp_path, monkeypatch):
@@ -259,6 +262,7 @@ def test_the_ai_reads_only_an_approved_preview(tmp_path, monkeypatch):
     assert len(asked) == 1
     assert stages == [
         "Comparing…",
+        f"File 1 of 1: {new.name}",
         "Writing the preview…",
         "Asking claude to assess the changes…",
         "Writing the report…",

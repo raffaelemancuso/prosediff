@@ -220,6 +220,19 @@ def test_git_runs_without_a_console_window(tmp_path, monkeypatch):
     assert seen and set(seen) == {getattr(subprocess, "CREATE_NO_WINDOW", 0)}
 
 
+def test_progress_names_each_file(tmp_path):
+    """Comparing folders, progress is told each file as it is read, for the
+    window's progress log."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    for d in (old, new):
+        d.mkdir()
+        for name in ("a.md", "b.md"):
+            (d / name).write_text(f"{d.name} {name}\n")
+    told = []
+    compare_paths(old, new, progress=told.append)
+    assert told == ["File 1 of 2: a.md", "File 2 of 2: b.md"]
+
+
 def test_folders_page_goes_into_the_new_folder(tmp_path, monkeypatch):
     """Without -o, the HTML report comparing two folders is prosediff.html in the
     new one; compared again, the folders leave it out, whatever --include

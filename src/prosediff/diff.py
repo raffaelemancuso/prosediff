@@ -2463,9 +2463,11 @@ def build_files(
     options: Options = DEFAULT_OPTIONS,
     single: bool = False,
     edit_new: Callable[[list[str]], list[str]] | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> tuple[list[FileDiff], list[CommentEntry]]:
     """Fill in the rows of every file; returns the files, by path, and the
-    comments for the panel.
+    comments for the panel. progress, given, is told each file as it is
+    read ("File 2 of 4: paper.docx"), for the window's progress log.
 
     Word and OpenDocument texts are read into paragraphs of styled text
     (prosediff.word, prosediff.odt, prosediff.document), compared as lines
@@ -2547,7 +2549,9 @@ def build_files(
             labels = paragraph_numbers(labels)
         return lines, labels
 
-    for fd, old_bytes, new_bytes in entries:
+    for k, (fd, old_bytes, new_bytes) in enumerate(entries, 1):
+        if progress is not None:
+            progress(f"File {k} of {len(entries)}: {fd.path}")
         # A Word or OpenDocument side is read into lines of styled text
         # (prosediff.document); a side of any other file is text.
         from_word = is_document(fd.old_path) or is_document(fd.new_path)
@@ -2793,8 +2797,10 @@ def compare(
     paths: list[str] | None = None,
     cached: bool = False,
     untracked: bool = False,
+    progress: Callable[[str], None] | None = None,
 ) -> Comparison:
-    """Compare two versions of the repository at repo_path.
+    """Compare two versions of the repository at repo_path, telling progress,
+    given, each file as it is read (build_files).
 
     base and target are anything git resolves to a commit (hash, branch, tag,
     HEAD~2). Without target, base is compared with the working tree, as git
@@ -2838,7 +2844,7 @@ def compare(
             if in_paths(p, paths):
                 entries.append((FileDiff("untracked", None, p), b"", (root / p).read_bytes()))
 
-    files, panel = build_files(entries, options)
+    files, panel = build_files(entries, options, progress=progress)
 
     # The commits the comparison spans. The working tree and the index sit
     # on top of HEAD.
@@ -2884,8 +2890,10 @@ def compare_paths(
     paths: list[str] | None = None,
     include: str | None = FOLDER_FILES,
     common_only: bool = False,
+    progress: Callable[[str], None] | None = None,
 ) -> Comparison:
-    """Compare two files, or two folders, outside git.
+    """Compare two files, or two folders, outside git, telling progress,
+    given, each file as it is read (build_files).
 
     Two files are compared with each other whatever their names. Two folders
     are compared file by file, by path; a file removed from one place and
@@ -2936,7 +2944,7 @@ def compare_paths(
                 raise SourceError(f"no such file or folder: {side}")
         raise SourceError("compare a file with a file, or a folder with a folder")
 
-    files, panel = build_files(entries, options)
+    files, panel = build_files(entries, options, progress=progress)
     return Comparison(
         repo_name=old.name if old.name == new.name else f"{old.name} → {new.name}",
         base=_side_revision(old),

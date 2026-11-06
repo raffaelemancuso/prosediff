@@ -268,6 +268,7 @@ def execute(
                     paths=run.paths,
                     cached=run.cached,
                     untracked=run.untracked,
+                    progress=progress,
                 )
             return compare_paths(
                 run.old,
@@ -276,6 +277,7 @@ def execute(
                 paths=run.paths,
                 include=run.include,
                 common_only=run.common_only,
+                progress=progress,
             )
 
         # paragraph by paragraph, sentence by sentence, or both (the paragraphs first)
