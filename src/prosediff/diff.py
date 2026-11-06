@@ -1222,6 +1222,15 @@ def hunk_range(start: str, count: str | None) -> tuple[int, int]:
     return (s, s) if c == 0 else (s - 1, s - 1 + c)
 
 
+def git_line(line: str) -> str:
+    """A line as written for git: one line, whatever it holds. A line with
+    a line break of its own (a Word picture's description: "...\\n\\nAI-generated
+    content may be incorrect") would be several to git, its line numbers no
+    longer the list's, and an alignment past the end of it. Escaped, the
+    backslash first, so that two different lines are never the same."""
+    return line.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+
+
 def git_opcodes(
     pairs: list[tuple[list[str], list[str]]], ignore_whitespace: bool = False
 ) -> list[list[Opcode]]:
@@ -1240,7 +1249,7 @@ def git_opcodes(
             (root / side).mkdir()
         for k, (old, new) in enumerate(pairs):
             for side, lines in (("a", old), ("b", new)):
-                body = "".join(line + "\n" for line in lines)
+                body = "".join(git_line(line) + "\n" for line in lines)
                 (root / side / str(k)).write_bytes(body.encode("utf-8"))
         cmd = [
             git.Git.GIT_PYTHON_GIT_EXECUTABLE or "git",

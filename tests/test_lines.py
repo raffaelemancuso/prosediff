@@ -153,6 +153,10 @@ def test_split_lines_counts_like_git():
     [
         (["a", "b", "c"], ["a", "c", "d"]),
         ([], ["x", "y"]),
+        # a line with line breaks of its own (a Word picture's description)
+        # is one line for git too: before, its numbers ran past the lists
+        (["a", "picture\n\nAI-generated", "b", "c"], ["a", "picture\n\nAI-generated", "b", "d"]),
+        (["x\ny", "z"], ["x\\ny", "z"]),  # escaped, a backslash and an n stay apart
     ],
 )
 def test_git_opcodes_cover_both_files(old, new):
