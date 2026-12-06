@@ -111,7 +111,7 @@ def test_setup_git_makes_git_diff_and_difftool_show_documents(two_documents, bro
     assert page.startswith("file:") and page.endswith(".html")
     html = Path(url2pathname(urlparse(page).path)).read_text(encoding="utf-8")
     # the changed letters are marked: s<mark>lept</mark>
-    assert "slept" in strip_tags(html) and "read from Word" in html
+    assert "slept" in strip_tags(html) and '<table class="prose' in html
 
 
 def test_setup_git_global_and_outside_a_repository(no_global_git, capsys):

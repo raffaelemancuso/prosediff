@@ -54,7 +54,9 @@ def test_guessed_per_file_and_hyphenated(tmp_path):
     assert (f.language, f.language_source) == ("it", "guessed")
     html = render(c)
     assert '<table class="prose" lang="it">' in html
-    assert "language: it (guessed)" in html
+    # the flag says how the language was found, in its tooltip only
+    assert 'title="Italian: guessed from the file&#39;s text; its sentences' in html
+    assert "language: " not in strip_tags(html)
     # soft hyphens, by Italian rules, and the text otherwise intact
     assert "eco\u00adno\u00admia" in html
     assert "effetti molto diversi" in strip_tags(html).replace("\u00ad", "")
@@ -76,7 +78,9 @@ def test_cli_language(tmp_path, capsys):
     old, new = two_folders(tmp_path, "paper.md", ITALIAN + "\n", ITALIAN_EDITED + "\n")
     out = tmp_path / "page.html"
     assert main(["--folders", str(old), str(new), "-o", str(out), "--language", "DE"]) == 0
-    assert "language: de<" in out.read_text(encoding="utf-8")
+    assert 'aria-label="German" title="German: as given (--language);' in out.read_text(
+        encoding="utf-8"
+    )
     with pytest.raises(SystemExit):
         main(["--folders", str(old), str(new), "--language", "italian!"])
     assert "--language: not a language code" in capsys.readouterr().err
@@ -129,9 +133,13 @@ def test_word_language_from_the_document(tmp_path):
     (f,) = compare_paths(old, new).files
     assert (f.language, f.language_source) == ("en-us", "document")
     html = render(compare_paths(old, new))
-    assert "language: en-us (from the document)" in html
-    # one language: one flag, in the file header, which says how it was found
-    assert re.findall(FLAG, html) == [("us", "English (United States)", "")]
+    assert "language: " not in strip_tags(html)
+    # one language: one flag, in the file header, its tooltip saying how it was found
+    ((code, name, tip),) = re.findall(FLAG, html)
+    assert (code, name) == ("us", "English (United States)")
+    assert unescape(tip).startswith(
+        "English (United States): the language most of the document's text is marked with;"
+    )
     # drawn from its SVG, embedded once
     assert html.count('.flag-us { background-image: url("data:image/svg+xml;base64,') == 1
     assert "English (United States): the language most of the document" in html

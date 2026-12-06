@@ -16,8 +16,13 @@
 - **Summary line**: the view and the counts of changes.
 - **File list** (several files): each file's counts, linked to its table.
 - **File tables**: old beside new, collapsible, the header sticking under
-  the top bar. Long lines wrap. Unchanged lines beyond the context fold into
-  a "show N unchanged lines" link.
+  the top bar (▾ open, ▸ closed). Long lines wrap. Unchanged lines beyond
+  the context fold into a "▸ show N unchanged lines" bar, which opens and
+  closes them again. Before each change a bar names the headings it is
+  under, "3. Methods › 3.1. Data": a document's Heading styles, Markdown's
+  `#`s, Typst's `=`s, LaTeX's `\section` and the like, of the new version,
+  or of the old one for text removed; numbered when the headings are
+  (**Heading numbers**).
 - **Changed words** are highlighted; a word changed into a similar one
   ("repeat" to "repeated") only in its changed letters.
 - **Images** (PNG, JPEG, GIF, WebP, BMP, up to 5 MB) are shown side by

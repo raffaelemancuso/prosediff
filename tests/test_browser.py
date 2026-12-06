@@ -142,6 +142,7 @@ def test_printed_page(browser, page_file):
     assert style(".toolbar", "display") == "none"
     assert style("thead.print", "display") == "table-header-group"
     assert style(".expand .verb", "display") == "none"
+    assert style(".expand", "content", "'::before'") == "none"  # no arrow on paper
     assert style(".card", "display") == "block" and style(".stack", "position") == "static"
     assert style("tr.skip td", "background-color") == "rgba(0, 0, 0, 0)"
     context.close()
@@ -168,19 +169,31 @@ def test_next_and_previous_change(page):
 
 
 def test_unchanged_lines_and_a_file_open_and_close(page):
-    """A fold opens on its own; a file closes by its heading, and jumping to
-    a change opens it. One file has no list of files and no buttons for all
-    of them; no moved passage, no switch for them."""
+    """A fold opens on its own and closes again, its arrow saying which; a
+    file closes by its heading, its arrow too, and jumping to a change opens
+    it. One file has no list of files and no buttons for all of them; no
+    moved passage, no switch for them."""
+    arrow = "e => getComputedStyle(e, '::before').content"
     assert page.locator('[data-toggle="passages"]').count() == 0
     hidden = page.locator("tbody[hidden]").first
     assert not hidden.is_visible()
     folds = page.locator("tbody[hidden]").count()
-    page.locator(".expand").first.click()
+    fold = page.locator(".expand").first
+    assert fold.evaluate(arrow) == '"▸"' and "show" in fold.inner_text()
+    fold.click()
     assert page.locator("tbody[hidden]").count() == folds - 1
     assert page.get_by_text("Line 10 of the text.").first.is_visible()
+    assert fold.evaluate(arrow) == '"▾"' and "hide" in fold.inner_text()
+    fold.click()
+    assert page.locator("tbody[hidden]").count() == folds
+    assert not page.get_by_text("Line 10 of the text.").first.is_visible()
+    assert fold.evaluate(arrow) == '"▸"' and fold.get_attribute("aria-expanded") == "false"
     assert page.locator('[data-files], nav[aria-label="Changed files"]').count() == 0
-    page.click("details.file > summary")
+    summary = page.locator("details.file > summary")
+    assert summary.evaluate(arrow) == '"▾"'
+    summary.click()
     assert not page.evaluate("document.querySelector('details.file').open")
+    assert summary.evaluate(arrow) == '"▸"'
     page.keyboard.press("n")
     assert page.evaluate("document.querySelector('details.file').open")
 

@@ -4,10 +4,13 @@ and print styles (their behaviour: test_browser.py).
 
 import re
 
+import docx as python_docx
 import pytest
 from conftest import RepoBuilder
+from helpers import strip_tags, two_files
 
 from prosediff import Options, compare, compare_paths, render
+from prosediff.diff import heading_path, heading_titles
 
 MOVED = "This sentence travels to the end of the file."
 
@@ -123,3 +126,94 @@ def test_signs_screen_reader_text_and_print_styles(page):
     assert '<caption class="sr" lang="en">Changes in signs.txt' in html
     assert 'aria-live="polite"' in html and 'aria-pressed="false"' in html
     assert "@media print" in html and "beforeprint" in html
+
+
+def test_heading_titles_and_paths():
+    """The headings of each format, their markup left out, and the path of
+    those a line is under, the outermost first; plain text has none."""
+    assert heading_titles(["## Aims **now**", "Text.", "#hashtag"], "a.md", True) == {
+        1: (2, "Aims now")
+    }
+    typst = ["= Intro <intro>", "Text.", "== Data", "  === Sources"]
+    assert heading_titles(typst, "a.typ", False) == {
+        1: (1, "Intro"),
+        3: (2, "Data"),
+        4: (3, "Sources"),
+    }
+    latex = [r"\section{Intro}\label{sec:intro}", r"\subsection*{The \emph{new} data}", "x"]
+    assert heading_titles(latex, "a.tex", False) == {1: (3, "Intro"), 2: (4, "The new data")}
+    assert heading_titles(["# Not a heading", "= Nor this"], "a.txt", False) == {}
+    titles = {1: (1, "A"), 2: (2, "B"), 5: (2, "C"), 7: (3, "D"), 9: (1, "E")}
+    numbers = {1: ("1.", 1), 5: ("1.2.", 2)}
+    assert heading_path(titles, numbers, 8) == [("1.", "A"), ("1.2.", "C"), ("", "D")]
+    assert heading_path(titles, numbers, 9) == [("", "E")]
+    assert heading_path(titles, numbers, 0) == []
+
+
+def test_each_hunk_names_the_headings_it_is_under(tmp_path):
+    """A row before each hunk names the headings its first change is under,
+    numbered as the headings are; a line removed, those of the old side; a
+    change under no heading, no row."""
+    body = "\n\n".join(f"Paragraph {i}." for i in range(20))
+    old = (
+        f"Preface.\n\n# Intro\n\n{body}\n\n## Aims **now**\n\nOld aims.\n\n{body}\n\n"
+        f"# Methods\n\n{body}\n\nGone.\n"
+    )
+    new = (
+        f"Preface, edited.\n\n# Intro\n\n{body}\n\n## Aims **now**\n\nNew aims.\n\n{body}\n\n"
+        f"# Methods\n\n{body}\n"
+    )
+    c = compare_paths(*two_files(tmp_path, old, new))
+    (f,) = c.files
+    assert list(f.hunk_paths.values()) == [
+        [("1.", "Intro"), ("1.1.", "Aims now")],
+        [("2.", "Methods")],
+    ]
+    html = render(c)
+    assert html.count('<tr class="hunk">') == 2
+    assert (
+        '<tr class="hunk"><td colspan="4"><span class="sr">Under: </span>'
+        '<span class="hnum">1.</span> Intro<span class="sep"> › </span>'
+        '<span class="hnum">1.1.</span> Aims now</td></tr>'
+    ) in html
+
+
+@pytest.mark.parametrize(
+    ("suffix", "heading"),
+    [(".typ", "= Methods\n\n== Data <data>"), (".tex", "\\section{Methods}\n\\subsection{Data}")],
+)
+def test_hunks_of_typst_and_latex(tmp_path, suffix, heading):
+    """Typst and LaTeX files, compared line by line, name their headings too,
+    unnumbered."""
+    lines = "\n".join(f"Line {i}." for i in range(20))
+    old, new = f"{heading}\n{lines}\nOld.\n", f"{heading}\n{lines}\nNew.\n"
+    (f,) = compare_paths(*two_files(tmp_path, old, new, suffix)).files
+    assert list(f.hunk_paths.values()) == [[("", "Methods"), ("", "Data")]]
+
+
+def test_word_headings_name_the_hunks(tmp_path):
+    """A Word document's Heading styles are its outline; its file header
+    says nothing of how it was read, and shows its language by a flag only,
+    whose tooltip says how it was found."""
+
+    def document(path, text):
+        d = python_docx.Document()
+        d.add_heading("Methods", level=1)
+        for i in range(10):
+            d.add_paragraph(f"This is paragraph number {i} of the methods section.")
+        d.add_heading("Data", level=2)
+        d.add_paragraph(text)
+        d.save(path)
+        return path
+
+    old = document(tmp_path / "a.docx", "The data come from a survey.")
+    new = document(tmp_path / "b.docx", "The data come from two surveys.")
+    c = compare_paths(old, new, Options(language="en"))
+    (f,) = c.files
+    assert list(f.hunk_paths.values()) == [[("1.", "Methods"), ("1.1.", "Data")]]
+    html = render(c)
+    header = re.search(r"<summary>(.*?)</summary>", html, re.S)[1]
+    assert "read from" not in header and "language" not in strip_tags(header)
+    assert re.search(r'<span class="flag flag-us" [^>]*title="English: as given', header)
+    # each fold of unchanged lines says it is folded
+    assert '<button type="button" class="expand" aria-expanded="false">' in html

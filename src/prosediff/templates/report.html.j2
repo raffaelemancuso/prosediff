@@ -232,6 +232,12 @@ body:not(.margin) .col-resizer[data-resize="notes"] { display: none; }
 .expand { font: inherit; color: var(--link); background: none;
   border: 0; padding: 0; cursor: pointer; }
 .expand:hover { text-decoration: underline; }
+/* What folds says which way it goes: ▾ open, ▸ folded. */
+details.file > summary::before, .prompt-sent > summary::before, .expand::before {
+  content: "▾"; display: inline-block; width: 1em; font-size: 1.25em; line-height: 1; }
+details.file:not([open]) > summary::before, .prompt-sent:not([open]) > summary::before,
+.expand[aria-expanded="false"]::before { content: "▸"; }
+details.file > summary::before { margin-right: -8px; }
 .add { color: var(--add); } .rem { color: var(--rem); }
 nav ul { list-style: none; padding: 0; margin: 0 0 24px;
   border: 1px solid var(--border); border-radius: 6px; }
@@ -391,11 +397,15 @@ svg.new-comment .sign, svg.removed-comment .sign { fill: none; stroke: #fff;
 #tip .when { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 tr.current td, tr.target td { box-shadow: inset 0 2px 0 var(--current); }
 /* room made after a fold, as after a row (--push): blank, under its band */
-tr.skip td { padding: 2px 8px calc(2px + var(--push, 0px));
+tr.skip td, tr.hunk td { padding: 2px 8px calc(2px + var(--push, 0px));
   font-family: -apple-system, "Segoe UI", sans-serif;
   background: linear-gradient(var(--skip), var(--skip)) no-repeat top left /
     100% calc(100% - var(--push, 0px)); }
 tr.skip .omitted { color: var(--muted); }
+/* Where a hunk is: the headings above its first change, numbered as the
+   headings are. */
+tr.hunk td { color: var(--muted); }
+body:not(.numbered) tr.hunk .hnum { display: none; }
 /* Formatted view: Markdown syntax hidden, what it marks styled, and prose
    in a proportional font. */
 body.formatted td.code { font-family: Georgia, "Times New Roman", serif; font-size: 14px; }
@@ -584,7 +594,7 @@ body.unified tr.insert td.l, body.unified tr.insert td.left,
 body.unified tr.moved-in td.l, body.unified tr.moved-in td.left,
 body.unified tr.delete td.r, body.unified tr.delete td.right,
 body.unified tr.moved-out td.r, body.unified tr.moved-out td.right { display: none; }
-body.unified tr.skip td { grid-column: 1 / -1; }
+body.unified tr.skip td, body.unified tr.hunk td { grid-column: 1 / -1; }
 /* A narrow window: the cards under their row, across both versions. */
 @media screen and (max-width: 1100px) {
   table.notes-on colgroup { display: none; }
@@ -594,7 +604,7 @@ body.unified tr.skip td { grid-column: 1 / -1; }
   table.notes-on td.notes { grid-column: 1 / -1; grid-row: auto; border-left: 0; }
   .stack { position: static; margin: 4px 8px 8px; }
   table.notes-on td.notes:empty { display: none; }
-  table.notes-on tr.skip td { grid-column: 1 / -1; }
+  table.notes-on tr.skip td, table.notes-on tr.hunk td { grid-column: 1 / -1; }
   body.unified table.notes-on tr, table.single.notes-on tr { grid-template-columns: 4em 1fr; }
   body.unified table.notes-on td.notes { grid-column: 1 / -1; grid-row: auto; }
   :root { --review-w: 240px; }
@@ -634,6 +644,10 @@ thead.print, .print-note { display: none; }
     border-bottom: 1px dashed var(--border); padding: 1px 8px; }
   tr.skip .expand { color: var(--muted); padding: 0; }
   tr.skip .expand .verb { display: none; }
+  /* no arrows, and the folds opened gone: nothing to click on paper */
+  summary::before, .expand::before { content: none !important; }
+  tbody.fold.open { display: none; }
+  tr.hunk td { background: none; }
   .print-note { display: block; font-family: -apple-system, "Segoe UI", sans-serif;
     font-size: 0.85em; color: var(--move); }
   /* where a moved passage went, right after it */
@@ -885,7 +899,7 @@ thead.print, .print-note { display: none; }
     {% if not f.binary and not c.single %}<span>{{ counts(f, u) }}</span>{% endif %}
     {% if f.formatted_rows %}<span class="fmt-count">formatting changed in {{ f.formatted_rows | counted(u) }}</span>{% endif %}
     {% if f.note %}<span class="file-note">{{ f.note }}</span>{% endif %}
-    {% if f.language %}<span class="file-note" title="{{ file_language_note(f.language, f.language_source) }}; its sentences are split and its lines hyphenated by it{% if f.mixed_languages %}, where a paragraph is marked with none of its own{% endif %}">{% if not f.mixed_languages %}{{ flag(f.language) }} {% endif %}language: {{ f.language }}{% if f.language_source == "guessed" %} (guessed){% elif f.language_source == "document" %} (from the document){% endif %}</span>{% endif %}
+    {% if f.language and not f.mixed_languages %}{{ flag(f.language, file_language_note(f.language, f.language_source) ~ "; its sentences are split and its lines hyphenated by it") }}{% endif %}
   </summary>
   {% if f.old_image or f.new_image %}
   <div class="images">
@@ -920,13 +934,14 @@ thead.print, .print-note { display: none; }
       {% if notes %}<th>Comments and problems</th>{% endif %}
     </tr></thead>
     <tbody>
+    {% set where = f.hunk_paths %}
     {% for r in f.rows %}
     {% if r.kind == "skip" %}
     </tbody>
     {% if r.omitted %}
     <tbody><tr class="skip"><td colspan="{{ width }}"><span class="omitted">⋯ {{ r.omitted | comma }} unchanged lines, left out of the HTML report (rerun with a larger --max-hidden, or --full)</span></td></tr></tbody>
     {% else %}
-    <tbody class="fold"><tr class="skip"><td colspan="{{ width }}"><button type="button" class="expand">⋯ <span class="verb">show </span>{{ r.skipped | counted("unchanged line") }}</button></td></tr></tbody>
+    <tbody class="fold"><tr class="skip"><td colspan="{{ width }}"><button type="button" class="expand" aria-expanded="false">⋯ <span class="verb">show </span>{{ r.skipped | counted("unchanged line") }}</button></td></tr></tbody>
     <tbody hidden>
     {% for h in r.hidden %}
     <tr class="equal{% if h.format_changes %} fmt-row{% endif %}"{% if h.anchor %} id="{{ h.anchor }}"{% endif %}>{{ cells(f, h, "left") }}{{ cells(f, h, "right") }}{% if notes %}<td class="notes"></td>{% endif %}</tr>
@@ -935,6 +950,7 @@ thead.print, .print-note { display: none; }
     {% endif %}
     <tbody>
     {% else %}
+    {% if loop.index0 in where %}<tr class="hunk"><td colspan="{{ width }}"><span class="sr">Under: </span>{% for number, text in where[loop.index0] %}{% if not loop.first %}<span class="sep"> › </span>{% endif %}{% if number %}<span class="hnum">{{ number }}</span> {% endif %}{{ text }}{% endfor %}</td></tr>{% endif %}
     {% set sign = signs.get(r.kind, ("", "")) %}
     {% if r.only_moved %}{% set sign = (pv("→", sign[0]), "") if r.kind == "delete" else ("", pv("←", sign[1])) %}{% endif %}
     {% set plain = r.without_passages %}
@@ -1154,10 +1170,15 @@ thead.print, .print-note { display: none; }
     applyView(name, saved === null ? VIEW_DEFAULT[name] : saved === "1");
   });
 
-  // Reveal the run of unchanged lines a fold row stands for.
-  function unfold(fold) {
-    fold.nextElementSibling.hidden = false;
-    fold.remove();
+  // Reveal the run of unchanged lines a fold row stands for, or (open
+  // false) fold it again: the row stays, its arrow and verb saying which.
+  function unfold(fold, open) {
+    open = open !== false;
+    fold.nextElementSibling.hidden = !open;
+    fold.classList.toggle("open", open);
+    var button = fold.querySelector(".expand");
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    button.querySelector(".verb").textContent = open ? "hide " : "show ";
   }
   // Reveal one row of a run of unchanged lines, the rest of the run left
   // folded, before it and after it, each with its own fold.
@@ -1205,7 +1226,10 @@ thead.print, .print-note { display: none; }
 
   document.addEventListener("click", function (e) {
     var expand = e.target.closest(".expand");
-    if (expand) { unfold(expand.closest("tbody")); return; }
+    if (expand) {
+      unfold(expand.closest("tbody"), expand.getAttribute("aria-expanded") !== "true");
+      return;
+    }
     var all = e.target.closest("[data-files]");
     if (all) {
       var open = all.dataset.files === "open";

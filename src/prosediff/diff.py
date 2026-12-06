@@ -70,7 +70,6 @@ from prosediff.language import (
 from prosediff.mdstyle import HEADING, md_styles, styled
 from prosediff.sentences import split_sentences
 from prosediff.sources import (
-    DOCUMENT_SUFFIXES,
     FOLDER_FILES,
     MINUTE,
     SourceError,
@@ -368,6 +367,30 @@ class FileDiff:
             "left": heading_numbers(self.old_lines),
             "right": heading_numbers(self.new_lines),
         }
+
+    @property
+    def hunk_paths(self) -> dict[int, list[tuple[str, str]]]:
+        """Where each run of rows between two folds of unchanged lines (a
+        hunk) is in its file: by the index of the hunk's first row, the
+        headings its first change is under, the outermost first, each as its
+        outline number (as the HTML report numbers it, else "") and its text
+        (heading_path). Its new side's, or its old side's for a line
+        removed; a hunk under no heading has none."""
+        titles = {
+            "left": heading_titles(self.old_lines, self.old_path or self.path, self.markdown),
+            "right": heading_titles(self.new_lines, self.path, self.markdown),
+        }
+        paths, start = {}, 0
+        for i, r in enumerate([*self.rows, Row("skip")]):
+            if r.kind != "skip":
+                continue
+            first = next((x for x in self.rows[start:i] if x.changed or x.first_of_change), None)
+            if first is not None:
+                side, no = ("right", first.right_no) if first.right_no else ("left", first.left_no)
+                if no and (path := heading_path(titles[side], self.headings[side], no)):
+                    paths[start] = path
+            start = i + 1
+        return paths
 
     @property
     def counts(self) -> Counts:
@@ -2566,17 +2589,11 @@ def build_files(
             fd.old_data = old_bytes if old_doc is not None else b""
             fd.new_data = new_bytes if new_doc is not None else b""
             fd.document_changes = options.docx_changes
-            kinds = {
-                DOCUMENT_SUFFIXES[suffix_of(p)]
-                for p in (fd.old_path, fd.new_path)
-                if is_document(p)
-            }
-            fd.note = (
-                f"read from {' and '.join(sorted(kinds))}, tracked changes "
-                + {"accept-all": "accepted", "reject-all": "rejected", "show": "shown as markup"}[
-                    options.docx_changes
-                ]
-            )
+            # Its tracked changes accepted, as by default: nothing to say.
+            fd.note = {
+                "reject-all": "tracked changes rejected",
+                "show": "tracked changes shown as markup",
+            }.get(options.docx_changes, "")
         if (old_doc is None and is_binary(old_bytes)) or (new_doc is None and is_binary(new_bytes)):
             fd.binary = True
             if fd.old_path:
@@ -2718,6 +2735,56 @@ def heading_numbers(lines: list[str]) -> dict[int, tuple[str, int]]:
         counters[level:] = [0] * (6 - level)
         out[n] = (".".join(str(c) for c in counters[top - 1 : level]) + ".", level)
     return out
+
+
+# The headings of Typst (= Title, == Subtitle, a <label> after it) and the
+# sectioning commands of LaTeX, outermost first.
+TYPST_HEADING = re.compile(r"^[ \t]*(=+)[ \t]+(.*?)(?:[ \t]*<[^<>\s]+>)?[ \t]*$")
+LATEX_LEVELS = ("part", "chapter", "section", "subsection", "subsubsection", "paragraph")
+LATEX_HEADING = re.compile(rf"^[ \t]*\\({'|'.join(LATEX_LEVELS)})\*?[ \t]*(?:\[[^\]]*\])?[ \t]*\{{")
+
+
+def heading_titles(lines: list[str], path: str, prose: bool) -> dict[int, tuple[int, str]]:
+    """The headings among a file's lines, by line number (from 1): each
+    one's level and its text, its markup left out. Prose (Markdown, a
+    document's headings written so) by its #s, a Typst file by its =s, a
+    LaTeX file by its sectioning commands; other files have none."""
+    out = {}
+    suffix = Path(path).suffix.lower()
+    for n, line in enumerate(lines, 1):
+        if prose and (m := HEADING.match(line)):
+            level = len(m[1])
+            text = "".join(
+                ch for ch, st in zip(line, md_styles(line), strict=True) if "syn" not in st
+            )
+        elif suffix == ".typ" and not prose and (m := TYPST_HEADING.match(line)):
+            level, text = len(m[1]), m[2]
+        elif suffix == ".tex" and not prose and (m := LATEX_HEADING.match(line)):
+            level, depth, end = LATEX_LEVELS.index(m[1]) + 1, 1, m.end()
+            while end < len(line) and depth:  # to the brace that closes the title
+                depth += {"{": 1, "}": -1}.get(line[end], 0)
+                end += 1
+            # its commands left out, their arguments kept: \emph{x} is x
+            text = re.sub(r"\\[A-Za-z]+\*?|[{}\\]", "", line[m.end() : end - (not depth)])
+        else:
+            continue
+        if text := " ".join(ANY_PLACEHOLDER.sub("", text).split()):
+            out[n] = (level, text)
+    return out
+
+
+def heading_path(
+    titles: dict[int, tuple[int, str]], numbers: dict[int, tuple[str, int]], no: int
+) -> list[tuple[str, str]]:
+    """The headings line no is under (heading_titles), its own if it is one,
+    the outermost first: each one's outline number (numbers, by line, as
+    heading_numbers gives them; "" when it has none) and its text."""
+    path: list[tuple[int, str, str]] = []
+    for n, (level, text) in titles.items():
+        if n > no:
+            break
+        path = [h for h in path if h[0] < level] + [(level, numbers.get(n, ("",))[0], text)]
+    return [(number, text) for _, number, text in path]
 
 
 def diff_line(line: str, notes: dict[str, str]) -> str:
