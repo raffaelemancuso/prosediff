@@ -11,6 +11,8 @@ prosediff --setup-git [REPO | --global]
 prosediff --to-markdown FILE
 prosediff --list-models AI
 prosediff --login-codex
+prosediff --register-links
+prosediff --open-link URL [--dry-run]
 ```
 
 (installed: `uv tool install prosediff`; from a checkout: `uv run prosediff ...`)
@@ -76,6 +78,9 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--open`                   | open the HTML report in the browser once written |
 | `--setup-git`              | set git up for documents (see below), for REPO (default: the current folder) |
 | `--global`                 | with `--setup-git`, for every repository of the user |
+| `--register-links`         | make the `prosediff:` links of HTML reports open Word documents at their headings, for this user, with no administrator rights (Windows; done by itself when a report has such links) |
+| `--open-link URL`          | open what a `prosediff:` link names: a Word document in Word, at its heading (what a link clicked in a report runs) |
+| `--dry-run`                | with `--open-link`, say what it would open, and open nothing |
 | `--to-markdown FILE`       | print a Word or OpenDocument file as Markdown, with tracked changes handled as `--docx-changes` says |
 | `--version`                | print the version |
 

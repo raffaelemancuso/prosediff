@@ -34,6 +34,17 @@
   or of the old one for text removed; numbered when the headings are
   (**Heading numbers**). While the unchanged lines just above a change
   are open, its heading bar is hidden: those lines show where it is.
+- **Links to the files**: a file's name, in its header and over each
+  side, opens the file, and each heading of a change's heading bar opens
+  it at that heading, the old side's read-only (a backup, not to edit by
+  mistake). A Word document opens in Word, the one running or a new one,
+  scrolled to the heading and with it selected; an OpenDocument text in
+  the program that opens it, at its start; any other text file in VS Code,
+  at the heading's line in the file as it is on disk. Word and
+  OpenDocument files open through a `prosediff:` link, which prosediff
+  registers for the user on Windows the first time it writes a report
+  with one (`--register-links` does it by hand); in git, the file opened
+  is the working tree's.
 - **Changed words** are highlighted; a word changed into a similar one
   ("repeat" to "repeated") only in its changed letters.
 - **Images** (PNG, JPEG, GIF, WebP, BMP, up to 5 MB) are shown side by

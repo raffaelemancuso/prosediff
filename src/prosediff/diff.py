@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, fields, replace
 from functools import cache, cached_property, lru_cache
 from itertools import accumulate, groupby
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import cchardet
 import git
@@ -369,13 +369,13 @@ class FileDiff:
         }
 
     @property
-    def hunk_paths(self) -> dict[int, list[tuple[str, str]]]:
+    def hunk_paths(self) -> dict[int, list["Heading"]]:
         """Where each run of rows between two folds of unchanged lines (a
         hunk) is in its file: by the index of the hunk's first row, the
-        headings its first change is under, the outermost first, each as its
-        outline number (as the HTML report numbers it, else "") and its text
-        (heading_path). Its new side's, or its old side's for a line
-        removed; a hunk under no heading has none."""
+        headings its first change is under, the outermost first (Heading:
+        its outline number, as the HTML report numbers it, else "", its text,
+        side, line, level; heading_path). Its new side's, or its old side's
+        for a line removed; a hunk under no heading has none."""
         titles = {
             "left": heading_titles(self.old_lines, self.old_path or self.path, self.markdown),
             "right": heading_titles(self.new_lines, self.path, self.markdown),
@@ -387,7 +387,7 @@ class FileDiff:
             first = next((x for x in self.rows[start:i] if x.changed or x.first_of_change), None)
             if first is not None:
                 side, no = ("right", first.right_no) if first.right_no else ("left", first.left_no)
-                if no and (path := heading_path(titles[side], self.headings[side], no)):
+                if no and (path := heading_path(titles[side], self.headings[side], no, side)):
                     paths[start] = path
             start = i + 1
         return paths
@@ -2800,18 +2800,38 @@ def heading_titles(lines: list[str], path: str, prose: bool) -> dict[int, tuple[
     return out
 
 
+class Heading(NamedTuple):
+    """A heading a hunk is under (FileDiff.hunk_paths)."""
+
+    number: str  # its outline number (heading_numbers), "" when it has none
+    text: str
+    side: str  # "left", the old version's, or "right", the new one's
+    line: int  # its line among that side's lines as compared, from 1
+    level: int
+    # how many headings of that side before it have the same text
+    nth: int = 0
+
+
 def heading_path(
-    titles: dict[int, tuple[int, str]], numbers: dict[int, tuple[str, int]], no: int
-) -> list[tuple[str, str]]:
-    """The headings line no is under (heading_titles), its own if it is one,
-    the outermost first: each one's outline number (numbers, by line, as
-    heading_numbers gives them; "" when it has none) and its text."""
-    path: list[tuple[int, str, str]] = []
+    titles: dict[int, tuple[int, str]],
+    numbers: dict[int, tuple[str, int]],
+    no: int,
+    side: str = "right",
+) -> list[Heading]:
+    """The headings line no of a side is under (heading_titles), its own if
+    it is one, the outermost first: each one's outline number (numbers, by
+    line, as heading_numbers gives them; "" when it has none), its text,
+    line and level."""
+    path: list[Heading] = []
+    seen: Counter[str] = Counter()
     for n, (level, text) in titles.items():
         if n > no:
             break
-        path = [h for h in path if h[0] < level] + [(level, numbers.get(n, ("",))[0], text)]
-    return [(number, text) for _, number, text in path]
+        number = numbers.get(n, ("",))[0]
+        path = [h for h in path if h.level < level]
+        path.append(Heading(number, text, side, n, level, seen[text]))
+        seen[text] += 1
+    return path
 
 
 def diff_line(line: str, notes: dict[str, str]) -> str:

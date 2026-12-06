@@ -1373,3 +1373,33 @@ def test_a_fix_undone_keeps_the_original_formatting(browser, tmp_path):
     assert put_back.locator(".s-h1").count() > 0
     assert put_back.locator("del, ins, .ai-mark").count() == 0
     page.context.close()
+
+
+def test_a_link_in_a_bar_opens_and_toggles_nothing(browser, tmp_path):
+    """The file's name in its bar and a heading in a hunk's path bar are
+    links, underlined only when pointed at: clicked, they neither fold the
+    file nor reach the page's own click handlers."""
+    body = "\n\n".join(f"Paragraph {i}." for i in range(10))
+    old = f"# Intro\n\n{body}\n\nOld aims.\n"
+    new = f"# Intro\n\n{body}\n\nNew aims.\n"
+    page = open_report(browser, tmp_path, compare_paths(*two_files(tmp_path, old, new)))
+    name, heading = page.locator("details.file > summary a.open"), page.locator("tr.hunk a.open")
+    assert name.get_attribute("href").startswith("vscode://file/")
+    assert heading.get_attribute("href").endswith("b.md:1")
+    assert name.evaluate("a => getComputedStyle(a).textDecorationLine") == "none"
+    heading.hover()  # what it opens, in the report's own tooltip
+    assert page.locator("#tip").inner_text() == "Open in VS Code at line 1"
+    assert heading.evaluate("a => getComputedStyle(a).textDecorationLine") == "underline"
+    # their targets (VS Code) swapped for the page's own, so that nothing is launched
+    page.evaluate(
+        """() => {
+      document.querySelectorAll("a.open").forEach(function (a) { a.href = "#opened"; });
+      window.bubbled = 0;
+      document.addEventListener("click", function () { window.bubbled += 1; });
+    }"""
+    )
+    name.click()
+    assert page.evaluate("document.querySelector('details.file').open")
+    heading.click()
+    assert page.evaluate("[window.bubbled, location.hash]") == [0, "#opened"]
+    page.context.close()

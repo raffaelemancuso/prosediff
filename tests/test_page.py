@@ -10,7 +10,7 @@ from conftest import RepoBuilder
 from helpers import docx, strip_tags, two_files
 
 from prosediff import Options, compare, compare_paths, render
-from prosediff.diff import heading_path, heading_titles
+from prosediff.diff import Heading, heading_path, heading_titles
 
 MOVED = "This sentence travels to the end of the file."
 
@@ -62,6 +62,8 @@ def test_render_side_by_side(page):
     assert "<ins>there</ins>" in html and "<del>world</del>" in html
     assert '<td class="code right">' in html
     tables = re.findall(r"<table\b.*?</table>", html, re.S)
+    # (but the links that open the files: test_links.py)
+    tables = [re.sub(r'<a class="open"[^>]*>', "", t) for t in tables]
     assert tables and not any("title=" in t for t in tables)
     assert 'href="#file-doc-md"' in html and 'id="file-doc-md"' in html
     assert not re.search(r'<(script|link)\b[^>]*(src|href)="http', html)
@@ -195,8 +197,15 @@ def test_heading_titles_and_paths():
     assert heading_titles(["# Not a heading", "= Nor this"], "a.txt", False) == {}
     titles = {1: (1, "A"), 2: (2, "B"), 5: (2, "C"), 7: (3, "D"), 9: (1, "E")}
     numbers = {1: ("1.", 1), 5: ("1.2.", 2)}
-    assert heading_path(titles, numbers, 8) == [("1.", "A"), ("1.2.", "C"), ("", "D")]
-    assert heading_path(titles, numbers, 9) == [("", "E")]
+    assert [h[:2] for h in heading_path(titles, numbers, 8)] == [
+        ("1.", "A"),
+        ("1.2.", "C"),
+        ("", "D"),
+    ]
+    # each with its side, line and level, and how many before it share its text
+    assert heading_path(titles, numbers, 9, "left") == [Heading("", "E", "left", 9, 1)]
+    twice = {1: (1, "Notes"), 3: (1, "Notes")}
+    assert heading_path(twice, {}, 3)[0].nth == 1
     assert heading_path(titles, numbers, 0) == []
 
 
@@ -215,11 +224,12 @@ def test_each_hunk_names_the_headings_it_is_under(tmp_path):
     )
     c = compare_paths(*two_files(tmp_path, old, new))
     (f,) = c.files
-    assert list(f.hunk_paths.values()) == [
+    assert [[h[:2] for h in p] for p in f.hunk_paths.values()] == [
         [("1.", "Intro"), ("1.1.", "Aims now")],
         [("2.", "Methods")],
     ]
-    html = render(c)
+    # each heading a link to its place in the file (test_links.py)
+    html = re.sub(r"</?a[^>]*>", "", render(c))
     assert html.count('<tr class="hunk">') == 2
     assert (
         '<tr class="hunk"><td colspan="4"><span class="sr">Under: </span>'
@@ -238,7 +248,7 @@ def test_hunks_of_typst_and_latex(tmp_path, suffix, heading):
     lines = "\n".join(f"Line {i}." for i in range(20))
     old, new = f"{heading}\n{lines}\nOld.\n", f"{heading}\n{lines}\nNew.\n"
     (f,) = compare_paths(*two_files(tmp_path, old, new, suffix)).files
-    assert list(f.hunk_paths.values()) == [[("", "Methods"), ("", "Data")]]
+    assert [[h[:2] for h in p] for p in f.hunk_paths.values()] == [[("", "Methods"), ("", "Data")]]
 
 
 def test_word_headings_name_the_hunks(tmp_path):
@@ -260,7 +270,9 @@ def test_word_headings_name_the_hunks(tmp_path):
     new = document(tmp_path / "b.docx", "The data come from two surveys.")
     c = compare_paths(old, new, Options(language="en"))
     (f,) = c.files
-    assert list(f.hunk_paths.values()) == [[("1.", "Methods"), ("1.1.", "Data")]]
+    assert [[h[:2] for h in p] for p in f.hunk_paths.values()] == [
+        [("1.", "Methods"), ("1.1.", "Data")]
+    ]
     html = render(c)
     header = re.search(r"<summary>(.*?)</summary>", html, re.S)[1]
     assert "read from" not in header and "language" not in strip_tags(header)

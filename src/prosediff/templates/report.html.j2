@@ -256,6 +256,10 @@ details.file > summary { background: var(--panel); padding: 8px 12px; cursor: po
 details.file[open] > summary { border-bottom: 1px solid var(--border); }
 .path { font-family: ui-monospace, Consolas, monospace; font-weight: 600;
   overflow-wrap: anywhere; }
+/* A file's name and a hunk's headings open the file (there): links that
+   look like the text around them until pointed at. */
+a.open { color: inherit; text-decoration: none; cursor: pointer; }
+a.open:hover, a.open:focus-visible { text-decoration: underline; }
 .note { padding: 12px; color: var(--muted); }
 .file-note { color: var(--muted); font-style: italic; }
 /* A language's flag: in the file header, or before each paragraph's number;
@@ -855,6 +859,10 @@ thead.print, .print-note { display: none; }
    other: the other split, when the report holds both (their ids set apart
    by render.set_apart). notes: a margin beside each file's rows,
    for the cards of its comments and of the problems the AI marked. #}
+{# A file's name or a heading, as a link that opens it (prosediff.links), when it has one. #}
+{% macro opened(link) -%}
+{% if link %}<a class="open" href="{{ link.href }}" title="{{ link.title }}">{{ caller() }}</a>{% else %}{{ caller() }}{% endif %}
+{%- endmacro %}
 {% macro report_body(c, split, other=none) %}
 {% set notes = marks or c.comments %}
 {% set width = 5 if notes else 4 %}
@@ -908,7 +916,7 @@ thead.print, .print-note { display: none; }
 {% set spoken = {"delete": "removed " ~ u, "insert": "added " ~ u, "replace": "changed " ~ u, "moved-out": "moved " ~ u ~ ", from here", "moved-in": "moved " ~ u ~ ", to here"} %}
 <details class="file" id="{{ f.anchor }}" open>
   <summary>
-    <span class="path">{% if f.change == "renamed" %}{{ f.old_path }} → {% endif %}{{ f.path }}</span>
+    <span class="path">{% if f.change == "renamed" %}{{ f.old_path }} → {% endif %}{% call opened(links.file(f)) %}{{ f.path }}{% endcall %}</span>
     <span class="role">{{ f.change }}</span>
     {% if not f.binary and not c.single %}<span>{{ counts(f, u) }}</span>{% endif %}
     {% if f.formatted_rows %}<span class="fmt-count">formatting changed in {{ f.formatted_rows | counted(u) }}</span>{% endif %}
@@ -929,7 +937,7 @@ thead.print, .print-note { display: none; }
     <caption class="sr" lang="en">{{ f.path }}{% if notes %}, comments and problems beside it{% endif %}</caption>
     <colgroup><col class="no"><col>{% if notes %}<col class="notes">{% endif %}</colgroup>
     <thead class="print" aria-hidden="true" lang="en"><tr>
-      <th colspan="2"><span class="path">{{ f.path }}</span></th>
+      <th colspan="2"><span class="path">{% call opened(links.file(f, "right")) %}{{ f.path }}{% endcall %}</span></th>
       {% if notes %}<th>Comments and problems</th>{% endif %}
     </tr></thead>
     <tbody>
@@ -943,8 +951,8 @@ thead.print, .print-note { display: none; }
     <caption class="sr" lang="en">Changes in {{ f.path }}: old version on the left, new version on the right{% if notes %}, comments and problems beside them{% endif %}</caption>
     <colgroup><col class="no"><col><col class="no"><col>{% if notes %}<col class="notes">{% endif %}</colgroup>
     <thead class="print" aria-hidden="true" lang="en"><tr>
-      <th colspan="2"><span class="path">{{ f.old_path or f.path }}</span>{% if c.base.short != (f.old_path or f.path) %} · {{ c.base.short }}{% endif %}</th>
-      <th colspan="2"><span class="path">{{ f.path }}</span>{% if c.target.short != f.path %} · {{ c.target.short }}{% endif %}</th>
+      <th colspan="2"><span class="path">{% call opened(links.file(f, "left")) %}{{ f.old_path or f.path }}{% endcall %}</span>{% if c.base.short != (f.old_path or f.path) %} · {{ c.base.short }}{% endif %}</th>
+      <th colspan="2"><span class="path">{% call opened(links.file(f, "right")) %}{{ f.path }}{% endcall %}</span>{% if c.target.short != f.path %} · {{ c.target.short }}{% endif %}</th>
       {% if notes %}<th>Comments and problems</th>{% endif %}
     </tr></thead>
     <tbody>
@@ -964,7 +972,7 @@ thead.print, .print-note { display: none; }
     {% endif %}
     <tbody>
     {% else %}
-    {% if loop.index0 in where %}<tr class="hunk"><td colspan="{{ width }}"><span class="sr">Under: </span>{% for number, text in where[loop.index0] %}{% if not loop.first %}<span class="sep"> › </span>{% endif %}{% if number %}<span class="hnum">{{ number }}</span> {% endif %}{{ text }}{% endfor %}</td></tr>{% endif %}
+    {% if loop.index0 in where %}<tr class="hunk"><td colspan="{{ width }}"><span class="sr">Under: </span>{% for h in where[loop.index0] %}{% if not loop.first %}<span class="sep"> › </span>{% endif %}{% call opened(links.heading(f, h)) %}{% if h.number %}<span class="hnum">{{ h.number }}</span> {% endif %}{{ h.text }}{% endcall %}{% endfor %}</td></tr>{% endif %}
     {% set sign = signs.get(r.kind, ("", "")) %}
     {% if r.only_moved %}{% set sign = (pv("→", sign[0]), "") if r.kind == "delete" else ("", pv("←", sign[1])) %}{% endif %}
     {% set plain = r.without_passages %}
@@ -1261,6 +1269,11 @@ thead.print, .print-note { display: none; }
     if (zoomButton) { zoomStep(Number(zoomButton.dataset.zoom)); return; }
     var gap = e.target.closest("[data-gap]");
     if (gap) setGap(gapStep + Number(gap.dataset.gap));
+  });
+  // A link that opens a file, in a file's bar or a hunk's path bar, does
+  // only that: the bar it sits in takes no click of its own.
+  document.querySelectorAll("a.open").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.stopPropagation(); });
   });
 
   // The space between paragraphs, in steps of a quarter line from none to
@@ -2802,8 +2815,9 @@ thead.print, .print-note { display: none; }
   // at a time.
   var tip = document.getElementById("tip");
   var shown = null;
-  // The top bar's help, always on: its name, what it does, and its key.
-  document.querySelectorAll(".toolbar [title], #review-head [title]").forEach(function (e) {
+  // The top bar's help, always on: its name, what it does, and its key;
+  // and what a link to a file opens.
+  document.querySelectorAll(".toolbar [title], #review-head [title], a.open[title]").forEach(function (e) {
     e.dataset.help = e.title;
     e.removeAttribute("title");
   });
@@ -2859,7 +2873,7 @@ thead.print, .print-note { display: none; }
   var anchorX = 0;
   function tipTarget(e) {
     return e.closest(".toolbar [data-help]") || e.closest("#review-head [data-help]") ||
-      e.closest("td[data-move]") ||
+      e.closest("a.open[data-help]") || e.closest("td[data-move]") ||
       (document.body.classList.contains("formats") && e.closest(".fmt")) ||
       (document.body.classList.contains("formatted") && e.closest(".s-tc-ins, .s-tc-del")) ||
       e.closest(".moved[data-move]");

@@ -1,3 +1,4 @@
+import sys
 import tempfile
 
 import git
@@ -105,3 +106,36 @@ def history_apart(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(prosediff.history, "config_dir", lambda: folder)
     # the log too, also in the processes a test starts (the window's job)
     monkeypatch.setenv("PROSEDIFF_LOG_DIR", str(folder / "logs"))
+
+
+TEST_LINK_KEY = "Software/Classes/prosediff-tests".replace("/", chr(92))
+
+
+def delete_key(key: str) -> None:
+    """A key of HKEY_CURRENT_USER and all below it, if there."""
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            subkeys = []
+            while True:
+                try:
+                    subkeys.append(winreg.EnumKey(k, len(subkeys)))
+                except OSError:
+                    break
+        for sub in subkeys:
+            delete_key(key + chr(92) + sub)
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+    except FileNotFoundError:
+        pass
+
+
+@pytest.fixture(scope="session", autouse=True)
+def link_key_apart():
+    """The prosediff: scheme registered under a key of the tests' own, never
+    the user's, also by the processes a test starts; gone at the end."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("PROSEDIFF_LINK_KEY", TEST_LINK_KEY)
+        yield TEST_LINK_KEY
+    if sys.platform == "win32":
+        delete_key(TEST_LINK_KEY)

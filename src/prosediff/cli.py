@@ -44,6 +44,7 @@ from prosediff.diff import (
 from prosediff.document import CHANGES
 from prosediff.gitsetup import SetupError, document_name, setup_git
 from prosediff.language import DEFAULT, normalize_language
+from prosediff.links import open_link, register_links, show_error
 from prosediff.pipeline import OutputError, Run, execute, options_of, request_of
 from prosediff.render import (
     ALIGNMENTS,
@@ -532,6 +533,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="print a Word document or OpenDocument text as Markdown (pandoc's), "
         "tracked changes as --docx-changes says (git's textconv command)",
     )
+    links_group = ap.add_argument_group("the HTML report's links to Word files")
+    links_group.add_argument(
+        "--register-links",
+        action="store_true",
+        help="make the prosediff: links of HTML reports open Word documents at their "
+        "headings, for this user (Windows; done by itself when a report has such links)",
+    )
+    links_group.add_argument(
+        "--open-link",
+        metavar="URL",
+        help="open what a prosediff: link names: a Word document in Word, at its heading "
+        "(what a link clicked in a report runs)",
+    )
+    links_group.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="with --open-link, say what it would open, and open nothing",
+    )
     ap.add_argument("--version", action="version", version=f"%(prog)s {package_version('unknown')}")
     return ap
 
@@ -564,11 +583,15 @@ def _main(argv: list[str] | None = None) -> int:
     for name, act in (
         ("list_models", lambda: _list_models(args.list_models)),
         ("login_codex", _login_codex),
+        ("register_links", _register_links),
+        ("open_link", lambda: _open_link(args.open_link, args.dry_run)),
     ):
         if getattr(args, name):
             if mode or args.repo:
                 ap.error(f"--{name.replace('_', '-')} takes no other argument")
             return act()
+    if args.dry_run:
+        ap.error("--dry-run goes with --open-link")
     if args.global_ and not args.setup_git:
         ap.error("--global goes with --setup-git")
     if mode and (args.setup_git or args.to_markdown):
@@ -869,6 +892,31 @@ def _list_models(ai: str) -> int:
             print(f"{'':<{width}}  effort: {', '.join(levels)}")
     if any(m.default_effort for m in found):
         print("(*: the model's default effort)")
+    return 0
+
+
+def _register_links() -> int:
+    if sys.platform != "win32":
+        return _fail("--register-links registers a Windows handler: this is not Windows")
+    try:
+        command = register_links()
+    except OSError as e:
+        return _fail(f"the links could not be registered: {e}")
+    print(f"{PROG}: the links of HTML reports to Word files now run {command}")
+    return 0
+
+
+def _open_link(url: str, dry_run: bool) -> int:
+    """A prosediff: link opened (prosediff.links.open_link); its error said
+    in a message box too, as a link clicked has no console to say it in."""
+    try:
+        done = open_link(url, dry_run)
+    except Exception as e:  # COM's errors too: whatever stops it is said
+        debuglog.failed(e)
+        if not dry_run:
+            show_error(f"prosediff could not open the link:\n{e}\n\n{url}")
+        return _fail(str(e))
+    print(("would " if dry_run else "") + done)
     return 0
 
 

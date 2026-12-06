@@ -20,6 +20,7 @@ from prosediff.diff import CONTEXT, Comparison, all_rows, comment_text, context_
 from prosediff.flags import flag_css, flag_html
 from prosediff.hyphenate import hyphenate
 from prosediff.language import file_language_note, flag_code, paragraph_language_note
+from prosediff.links import SCHEME, Links, ensure_registered
 from prosediff.sources import FILE_STAMP, is_document, suffix_of
 from prosediff.tracked import TRACKED_FORMATS, write_tracked
 from prosediff.unified import unified
@@ -190,6 +191,7 @@ def render(
         set_apart(sentences, "s-")
     return template.render(
         c=comparison,
+        links=Links(comparison),
         alt=sentences,
         split="paragraph" if sentences is not None else split,
         paths=paths or [],
@@ -291,6 +293,8 @@ def write_output(
         )
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+    if fmt == "html" and f"{SCHEME}:open?" in text:
+        ensure_registered()  # so that its links to documents open them
     return path
 
 

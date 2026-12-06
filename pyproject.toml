@@ -72,6 +72,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "pywebview>=6.2",
     "pywebview[qt]>=6.2 ; sys_platform == 'linux'",
+    "pywin32>=312 ; sys_platform == 'win32'",
     "rapidfuzz>=3.14.6",
     "yasbd-lib>=1.0.0,<2",
 ]
