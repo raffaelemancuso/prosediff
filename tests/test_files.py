@@ -91,11 +91,11 @@ def test_compare_two_docx_with_a_new_comment(tmp_path):
     )
     c = compare_paths(a, b)
     (f,) = c.files
-    # read with its tracked changes accepted, as by default: no note
+    # how its tracked changes were read is a setting of the whole report, not a note
     assert f.markdown and f.note == ""
-    assert compare_paths(a, b, Options(docx_changes="reject-all")).files[0].note == (
-        "tracked changes rejected"
-    )
+    assert c.settings[0] == "tracked changes accepted"
+    rejected = compare_paths(a, b, Options(docx_changes="reject-all"))
+    assert rejected.files[0].note == "" and rejected.settings[0] == "tracked changes rejected"
     assert [(e.status, e.author, e.text) for e in c.comments] == [("new", "Anna", "Why second?")]
     html = render(c)
     assert 'class="comment new"' in html and 'data-author="Anna"' in html

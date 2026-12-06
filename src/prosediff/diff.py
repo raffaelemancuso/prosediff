@@ -463,6 +463,38 @@ class Comparison:
     # One file reviewed, compared with itself as the AI's fixes leave it
     # (review_diff): base the file, target the file fixed.
     reviewed: bool = False
+    # The options it was made with (None: the defaults).
+    options: "Options | None" = None
+
+    @property
+    def settings(self) -> list[str]:
+        """The options that change what the HTML report shows, in words, for
+        its top: how Word and OpenDocument files were read (their tracked
+        changes, their resolved comments), the unchanged lines shown around
+        each change, whether moved passages were looked for, and whitespace
+        ignored, when it was."""
+        o = self.options or DEFAULT_OPTIONS
+        out = []
+        if any(is_document(p) for f in self.files for p in (f.old_path, f.new_path)):
+            changes = {"accept-all": "accepted", "reject-all": "rejected", "show": "shown"}
+            out.append(f"tracked changes {changes[o.docx_changes]}")
+            if o.comments == "markers":
+                out.append(f"resolved comments {'left out' if o.skip_resolved else 'shown'}")
+        if not self.single:
+            for f in self.files:
+                unit = ("sentence" if o.by_sentence else "paragraph") if f.markdown else "line"
+                n = context_for(o.context, f.markdown)
+                shown = (
+                    f"every {unit} shown"
+                    if n is None
+                    else f"{n} unchanged {unit}{'' if n == 1 else 's'} around each change"
+                )
+                if not f.binary and shown not in out:
+                    out.append(shown)
+            out.append(f"moved passages {'looked for' if o.move_passages else 'not looked for'}")
+            if o.ignore_whitespace:
+                out.append("whitespace ignored")
+        return out
 
     @property
     def counts(self) -> Counts:
@@ -2589,11 +2621,6 @@ def build_files(
             fd.old_data = old_bytes if old_doc is not None else b""
             fd.new_data = new_bytes if new_doc is not None else b""
             fd.document_changes = options.docx_changes
-            # Its tracked changes accepted, as by default: nothing to say.
-            fd.note = {
-                "reject-all": "tracked changes rejected",
-                "show": "tracked changes shown as markup",
-            }.get(options.docx_changes, "")
         if (old_doc is None and is_binary(old_bytes)) or (new_doc is None and is_binary(new_bytes)):
             fd.binary = True
             if fd.old_path:
@@ -2938,6 +2965,7 @@ def compare(
         commits_total=total,
         comments=panel,
         location=str(root.resolve()),
+        options=options,
     )
 
 
@@ -3018,6 +3046,7 @@ def compare_paths(
         target=_side_revision(new),
         files=files,
         comments=panel,
+        options=options,
     )
 
 
@@ -3057,6 +3086,7 @@ def review_diff(
         files=files,
         comments=panel,
         reviewed=True,
+        options=options,
     )
 
 
@@ -3077,4 +3107,5 @@ def review_file(path: str | Path, options: Options = DEFAULT_OPTIONS) -> Compari
         files=files,
         comments=panel,
         single=True,
+        options=options,
     )

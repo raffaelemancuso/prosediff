@@ -7,7 +7,7 @@ import re
 import docx as python_docx
 import pytest
 from conftest import RepoBuilder
-from helpers import strip_tags, two_files
+from helpers import docx, strip_tags, two_files
 
 from prosediff import Options, compare, compare_paths, render
 from prosediff.diff import heading_path, heading_titles
@@ -87,17 +87,67 @@ def test_render_compared_paths(page, tmp_path):
 
 
 def test_view_label_only_for_prose(page, tmp_path):
-    """A report of prose says it compared paragraph by paragraph; one of
-    other files, compared line by line, says nothing of views."""
-    assert 'class="view-label"' not in page[4]
+    """A report of prose says it compared paragraph by paragraph, by an
+    icon (no button to another view it does not hold); one of other files,
+    compared line by line, says nothing of views."""
+    assert 'class="view-switch"' not in page[4]
     old, new = tmp_path / "a.md", tmp_path / "b.md"
     old.write_text("One.\n")
     new.write_text("Two.\n")
     html = render(compare_paths(old, new))
+    switch = re.search(r'<span class="view-switch".*?<span class="view-name">', html, re.S)[0]
     assert (
-        '<span class="view-label" title="The prose compared paragraph by paragraph">'
-        "<b>Paragraph view</b></span>"
+        '<span class="shown" role="img" aria-label="Paragraph view, shown" '
+        'title="Paragraph view, shown: the prose compared paragraph by paragraph"><svg'
+    ) in switch
+    assert "<button" not in switch
+    assert '<span class="view-name">Paragraph view</span>' in html
+
+
+def test_settings_at_the_top(tmp_path):
+    """The options that change what the report shows are named once, at its
+    top: a document's tracked changes and resolved comments, the unchanged
+    lines around each change, moved passages, whitespace; none in the file
+    headers."""
+    old = docx(tmp_path / "a.docx", [[("run", "The first draft.")], [("run", "Unchanged.")]])
+    new = docx(tmp_path / "b.docx", [[("run", "The second draft.")], [("run", "Unchanged.")]])
+    c = compare_paths(old, new)
+    assert c.settings == [
+        "tracked changes accepted",
+        "resolved comments left out",
+        "0 unchanged paragraphs around each change",
+        "moved passages looked for",
+    ]
+    html = render(c)
+    assert (
+        '<p class="summary settings"><b>Settings:</b> tracked changes accepted · '
+        "resolved comments left out · 0 unchanged paragraphs around each change · "
+        "moved passages looked for</p>"
     ) in html
+    header = re.search(r"<summary>(.*?)</summary>", html, re.S)[1]
+    assert "tracked changes" not in header
+    options = Options(
+        docx_changes="show",
+        skip_resolved=False,
+        context=None,
+        move_passages=False,
+        ignore_whitespace=True,
+    )
+    assert compare_paths(old, new, options).settings == [
+        "tracked changes shown",
+        "resolved comments shown",
+        "every paragraph shown",
+        "moved passages not looked for",
+        "whitespace ignored",
+    ]
+    # no document, nothing on tracked changes; code by lines, prose by sentences
+    a, b = two_files(tmp_path, "One.\n", "Two.\n")
+    assert compare_paths(a, b, Options(by_sentence=True)).settings == [
+        "0 unchanged sentences around each change",
+        "moved passages looked for",
+    ]
+    a, b = two_files(tmp_path, "x\n", "y\n", ".txt")
+    assert compare_paths(a, b).settings[0] == "3 unchanged lines around each change"
 
 
 def test_moved_rendered(page):

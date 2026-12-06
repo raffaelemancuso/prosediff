@@ -19,6 +19,7 @@ from helpers import (
     docx,
     lines,
     pair,
+    two_files,
 )
 
 from prosediff import Options, compare, compare_paths, render
@@ -689,13 +690,46 @@ def test_both_splits_switch_counts_and_move_lines(browser, tmp_path):
     sync_api.expect(sentences.locator("svg.move-links")).to_have_count(0)
     page.locator("[data-split-switch]").click()
     assert paragraphs.is_visible()
-    # each view says which it is, as does the toolbar, and switches to the other
-    assert paragraphs.locator(".view-label b").inner_text() == "Paragraph view"
+    # each view says which it is by its icon, as does the toolbar, and the
+    # other's icon switches to it, from the keyboard too
+    shown = paragraphs.locator(".view-switch .shown")
+    assert shown.get_attribute("aria-label") == "Paragraph view, shown"
+    assert "paragraph by paragraph" in shown.get_attribute("title")
     assert switch.locator(".split-name").text_content() == "Paragraphs"
-    paragraphs.locator("[data-split-to]").click()
+    other = paragraphs.locator(".view-switch [data-split-to]")
+    assert other.get_attribute("aria-label").startswith("Sentence view")
+    other.focus()
+    page.keyboard.press("Enter")
     assert sentences.is_visible() and not paragraphs.is_visible()
-    assert sentences.locator(".view-label b").inner_text() == "Sentence view"
+    shown = sentences.locator(".view-switch .shown")
+    assert shown.get_attribute("aria-label") == "Sentence view, shown"
     assert switch.locator(".split-name").text_content() == "Sentences"
+    # on paper, the view's name instead of its icons
+    page.emulate_media(media="print")
+    assert sentences.locator(".view-name").inner_text() == "Sentence view"
+    assert not shown.is_visible()
+    page.context.close()
+
+
+def test_a_fold_opened_hides_the_headings_below_it(browser, tmp_path):
+    """The bar naming the headings of a change goes while the unchanged lines
+    above it are unfolded, which show where it is, and comes back when they
+    are folded again; the bar of another change stays."""
+    body = "\n\n".join(f"Paragraph {i}." for i in range(10))
+    old = f"# Intro\n\n{body}\n\nOld aims.\n\n# Methods\n\n{body}\n\nOld data.\n"
+    new = f"# Intro\n\n{body}\n\nNew aims.\n\n# Methods\n\n{body}\n\nNew data.\n"
+    page = open_report(browser, tmp_path, compare_paths(*two_files(tmp_path, old, new)))
+    bars = page.locator("tr.hunk")
+    # "Under:" is for screen readers only, so innerText sets it on a line of its own
+    assert [" ".join(t.split()) for t in bars.all_inner_texts()] == [
+        "Under: 1. Intro",
+        "Under: 2. Methods",
+    ]
+    fold = page.locator(".expand").first
+    fold.click()
+    assert not bars.nth(0).is_visible() and bars.nth(1).is_visible()
+    fold.click()
+    assert bars.nth(0).is_visible()
     page.context.close()
 
 

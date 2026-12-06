@@ -13,7 +13,17 @@
   citations. Each check's marks are in the text, their cards naming the
   check; **Problems > Show > Check** shows one check's only. See
   [AI assessment](ai_assessment.md).
-- **Summary line**: the view and the counts of changes.
+- **Summary line**: the counts of changes and, for prose, the view as an
+  icon: a block of lines for the paragraph view, a line ending in a full
+  stop for the sentence view (the icons of the View menu). With
+  `--split both` the other view's icon is a button that switches to it
+  (`s`); hovering either names the view.
+- **Settings line**, under it: the options of the run that change what
+  the report shows, e.g. "tracked changes accepted · resolved comments
+  left out · 0 unchanged paragraphs around each change · moved passages
+  looked for". Tracked changes and resolved comments are named only when
+  a Word or OpenDocument file is compared; "whitespace ignored" only with
+  `--ignore-whitespace`.
 - **File list** (several files): each file's counts, linked to its table.
 - **File tables**: old beside new, collapsible, the header sticking under
   the top bar (▾ open, ▸ closed). Long lines wrap. Unchanged lines beyond
@@ -22,7 +32,8 @@
   under, "3. Methods › 3.1. Data": a document's Heading styles, Markdown's
   `#`s, Typst's `=`s, LaTeX's `\section` and the like, of the new version,
   or of the old one for text removed; numbered when the headings are
-  (**Heading numbers**).
+  (**Heading numbers**). While the unchanged lines just above a change
+  are open, its heading bar is hidden: those lines show where it is.
 - **Changed words** are highlighted; a word changed into a similar one
   ("repeat" to "repeated") only in its changed letters.
 - **Images** (PNG, JPEG, GIF, WebP, BMP, up to 5 MB) are shown side by
@@ -165,8 +176,9 @@ Printing, or saving as PDF, opens every file, drops the toolbar and keeps
 the light colours, even in dark mode. Paragraphs break across pages without
 leaving a lone line, and the gutters narrow to fit a portrait page. The
 assessment comes first, each card is printed whole, and where moved text
-went is written out. Column headings repeat on every page, and folded lines
-print as "⋯ N unchanged lines".
+went is written out. Column headings repeat on every page, folded lines
+print as "⋯ N unchanged lines", and the view's icon prints as its name,
+"Paragraph view" or "Sentence view".
 
 ## Accessibility
 

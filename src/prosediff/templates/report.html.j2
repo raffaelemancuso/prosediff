@@ -354,13 +354,18 @@ body:not(.passages) .pv-on, body.passages .pv-off { display: none; }
 .toolbar .split-switch[aria-pressed="true"] .sentences { display: inline; }
 .toolbar .split-switch { gap: 4px; padding: 4px 6px; }
 .toolbar .split-switch .split-name { font-size: 12px; }
-/* Which view is shown: a pill at the head of the summary, with a button
-   to the other view when the report holds both. */
-.view-label { display: inline-flex; align-items: baseline; gap: 2px; padding: 0 2px 0 8px;
-  border: 1px solid var(--link); border-radius: 999px; background: var(--skip);
-  color: var(--fg); }
-.view-label b { font-weight: 600; }
-.view-label:not(:has(button)) { padding-right: 8px; }
+/* Which view is shown: its icon ringed at the head of the summary, beside
+   the other's, a button to it, when the report holds both; its name only
+   on paper. */
+.view-switch { display: inline-flex; gap: 2px; align-self: center; }
+.view-switch > .shown, .view-switch > .btn { display: inline-flex; padding: 3px; }
+.view-switch > .shown { border-radius: 5px; color: var(--fg); background: var(--skip);
+  box-shadow: inset 0 0 0 1px var(--link); cursor: help; }
+.view-switch svg { width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.view-switch svg .fill { fill: currentColor; stroke: none; }
+.view-name { display: none; }
+.summary.settings { margin-top: -8px; }
 /* A line from each moved line to where it went, over the file's table;
    hovering either end highlights both rows and their line. Hidden in one
    column, where both ends stand in one column, and on paper. */
@@ -405,6 +410,8 @@ tr.skip .omitted { color: var(--muted); }
 /* Where a hunk is: the headings above its first change, numbered as the
    headings are. */
 tr.hunk td { color: var(--muted); }
+/* the lines above it unfolded show where it is: no need to say it */
+tbody.fold.open + tbody + tbody > tr.hunk:first-child { display: none; }
 body:not(.numbered) tr.hunk .hnum { display: none; }
 /* Formatted view: Markdown syntax hidden, what it marks styled, and prose
    in a proportional font. */
@@ -627,7 +634,8 @@ thead.print, .print-note { display: none; }
   .card { break-inside: avoid; }
   .stack { position: static; margin: 2px 4px; }
   details.file { padding-bottom: 0 !important; }
-  .view-label { border: 0; background: none; padding: 0; }
+  .view-switch > .shown { display: none; }
+  .view-name { display: inline; font-weight: 600; }
   /* No disclosure triangles: nothing to click on paper. */
   summary { list-style: none; }
   summary::-webkit-details-marker { display: none; }
@@ -831,11 +839,16 @@ thead.print, .print-note { display: none; }
 {% if files and files | selectattr("markdown") | list | length == files | length %}{{ "sentence" if split == "sentence" else "paragraph" }}{% else %}line{% endif %}
 {%- endmacro %}
 
-{# Which view this is: prose compared paragraph by paragraph or sentence
-   by sentence, and, when the report holds both (other), a button to the
-   other. #}
+{# Which view this is: prose compared paragraph by paragraph (a block of
+   lines) or sentence by sentence (a line ending in a full stop), its icon
+   ringed, and, when the report holds both (other), the other's icon a
+   button to it; on paper, its name. #}
 {% macro view_label(split, other=none) -%}
-<span class="view-label" title="The prose compared {{ split }} by {{ split }}"><b>{{ split | capitalize }} view</b>{% if other %}<button type="button" class="btn" data-split-to="{{ other }}" title="Show the prose compared {{ other }} by {{ other }} (s)">⇄ {{ other }}s</button>{% endif %}</span>
+<span class="view-switch" role="group" aria-label="View">
+{%- for s in ("paragraph", "sentence") %}{% set icon %}{% if s == "paragraph" %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h10M2 6.3h12M2 9.7h12M2 13h7"/></svg>{% else %}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h10"/><circle cx="14" cy="8" r="1.4" class="fill"/></svg>{% endif %}{% endset %}
+{%- if s == split %}<span class="shown" role="img" aria-label="{{ s | capitalize }} view, shown" title="{{ s | capitalize }} view, shown: the prose compared {{ s }} by {{ s }}">{{ icon }}</span>
+{%- elif s == other %}<button type="button" class="btn" data-split-to="{{ s }}" aria-label="{{ s | capitalize }} view: switch to it from the {{ split }} view (s)" title="{{ s | capitalize }} view: show the prose compared {{ s }} by {{ s }}, not {{ split }} by {{ split }} (s)">{{ icon }}</button>{% endif %}
+{%- endfor %}<span class="view-name">{{ split | capitalize }} view</span></span>
 {%- endmacro %}
 
 {# The body of the report for one comparison: its summary, its files.
@@ -874,6 +887,7 @@ thead.print, .print-note { display: none; }
   {% endif %}
 </div>
 {% endif %}
+{% if c.settings %}<p class="summary settings"><b>Settings:</b> {{ c.settings | join(" · ") }}</p>{% endif %}
 {% endif %}
 
 
