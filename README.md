@@ -117,6 +117,154 @@ in. Every option has a tooltip; [The window](https://github.com/raffaelemancuso/
 all. Everything the window does is also on the command line, for scripts
 and git: see [Command line](https://github.com/raffaelemancuso/prosediff/blob/master/docs/cli.md).
 
+<!-- interface map: begin -->
+## Interface: names of the elements
+
+The window and the HTML report, each element numbered, to name it when
+asking for a change. The last column is how the code knows it, in
+`src/prosediff/templates/window.html.j2` and `report.html.j2`: an id, a
+class, a field (`data-field`) or a card (`data-id`). The pictures and
+these tables are made by `docs/make_interface_map.py`.
+
+### The window
+
+![The window, its elements numbered](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/interface_window.png)
+
+| # | Name | What it does | In the code |
+|---|---|---|---|
+| 1 | Menu bar | File: open and save a project (`.prosediff`); Options: save the options for next time, or reset them. | `nav.menubar` |
+| 2 | Mode tabs | What to compare: two versions in a git repository, two files, two folders, one file reviewed by the AI, or a report rebuilt from the AI's saved answers. The Versions card shows the fields of the mode chosen. | `.modes` |
+| 3 | Versions card | What is compared. | `card:source` |
+| 4 | Repository | The git repository, or a folder in it. | `#f-repo` |
+| 5 | Choose button | Chooses the repository in a dialog; in the Files and Folders modes each field has one, and a button swaps the two. | `data-act="pick"` |
+| 6 | Base (older) | The older version: a commit from the list, or any ref git knows (HEAD~15, a tag). | `#f-base` |
+| 7 | Target (newer) | The newer version: the working tree, the index, a commit or a ref. | `#f-target` |
+| 8 | Only these paths | Files or folders of the repository to compare, separated by `;`. | `#f-paths` |
+| 9 | Include untracked files | Compares the files git does not track yet too. | `untracked` |
+| 10 | Comparison card | The options that change what is found. | `card:compared` |
+| 11 | Tracked changes | Word and OpenDocument tracked changes: accepted, rejected or shown. | `#f-docx` |
+| 12 | Language | The language that splits sentences and hyphenates lines. | `#f-language` |
+| 13 | Compare by | Paragraphs, sentences, or both: a report that switches between the two views. | `row:split` |
+| 14 | Comments | Comments shown as markers, as text, or left out. | `#f-comments` |
+| 15 | Ignore whitespace | Lines that differ only in spacing count as the same. | `ignore_whitespace` |
+| 16 | Skip resolved comments | Leaves out the comments marked resolved, and their replies. | `skip_resolved` |
+| 17 | Output card | What is written, and where. | `card:output` |
+| 18 | Format | HTML report, unified diff, word diff, or a copy of the new Word or OpenDocument file with the changes tracked. | `row:format` |
+| 19 | Save to | Where the output is written; empty, next to the new file. | `#f-output` |
+| 20 | Save button | Chooses where to save it. | `data-act="pick_output"` |
+| 21 | Open when done | Opens the report once it is written. | `open_page` |
+| 22 | AI assessment card | The AI that assesses the changes, and what it is asked. | `card:ai` |
+| 23 | AI | None, or the AI that assesses: Claude Code, Codex, Ollama, an API model. | `#f-ai` |
+| 24 | Model | The model, among those the AI reports. | `#f-model` |
+| 25 | Effort | How hard the model thinks. | `#f-effort` |
+| 26 | Reads | What the AI is sent: the changes and the whole new version, or the changes only. | `row:reads` |
+| 27 | Instructions | Your own instructions, added to the prompt. | `#f-instructions` |
+| 28 | Pencil button | Writes the instructions in a large box, beside prosediff's own prompt. | `write_instructions` |
+| 29 | Folder button | Reads the instructions from a text file. | `pick_instructions` |
+| 30 | Author | The author of the AI's comments and tracked changes in the documents to download. | `#f-author` |
+| 31 | Other files | Also sends the AI other files to draw on: guidelines, a review, a cited paper. | `label.switch.label` |
+| 32 | Files button | The list of those files, to add and remove them. | `edit_files` |
+| 33 | General assessment | The AI's assessment of the changes as a whole: a verdict, what changed, the problems. | `assess_general` |
+| 34 | AI writing | Also asks whether the text added reads as written by an AI. | `assess_ai_writing` |
+| 35 | New citations | Also checks the citations the changes added. | `assess_citations` |
+| 36 | Mark problems in the text | Each problem marked in the text, with the fix proposed. | `assess_annotate` |
+| 37 | Mark AI-written passages | Each passage that reads as written by an AI marked in the text. | `assess_mark_ai_writing` |
+| 38 | Preview before sending | Opens the report without the assessment first, then asks whether to send it. | `assess_preview` |
+| 39 | Allow text edits | Lets the AI's fixes reword the text. | `assess_edits` |
+| 40 | Documents to download | Puts in the report the Word or OpenDocument files with the AI's comments and fixes. | `assess_documents` |
+| 41 | Save AI prompt | Puts in the report the exact text the AI was sent. | `assess_save_prompt` |
+| 42 | Status line | What the window is doing; here, the commits listed. | `.status` |
+| 43 | Advanced settings | Opens the settings few change: context lines, alignment, moved text, encoding, AI timeout. | `data-dialog="advanced"` |
+| 44 | Compare button | Runs the comparison (Ctrl+Enter); Review in the One file mode. | `#run` |
+
+Not in the picture: the **Progress log** (`#progress`), under the cards while a comparison runs; the **preview bar** (`#preview`), which asks whether to send the changes to the AI; the dialogs **Advanced settings** (`#advanced`), **Files to send the AI** (`#files`) and **Instructions for the AI** (`#instructions`).
+
+### The report
+
+![The report, its elements numbered](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/interface_report.png)
+
+| # | Name | What it does | In the code |
+|---|---|---|---|
+| 1 | Title | The two versions compared, base → target. | `.bar-title` |
+| 2 | Verdict chip | The AI's verdict on each check; opens the AI checks drawer (`#assessment`). | `.verdict-button` |
+| 3 | Change navigation | ◀ ▶ the previous and next change (`p`, `n`), and how many there are. | `.group` |
+| 4 | Comment navigation | The previous and next comment (Shift+`c`, `c`). | `.comment-nav` |
+| 5 | Problem navigation | The previous and next problem the AI marked (Shift+`a`, `a`). | `.ai-nav` |
+| 6 | Problems menu | Which problems are shown (see the menus below). | `.filter-button` |
+| 7 | Margin button | Shows or hides the margin of cards (`g`). | `.margin-button` |
+| 8 | Review button | Review mode (`r`), pictured below. | `.review-button` |
+| 9 | View menu | How the comparison is shown (see the menus below). | `#view-menu` |
+| 10 | Save menu | The report saved as an HTML file; the documents with the AI's fixes. | `.save-button` |
+| 11 | Report title | The repository or folder compared, and its path. | `header h1` |
+| 12 | Revision lines | Each side: hash or file name, subject, author and date. | `.revisions` |
+| 13 | Commits in between | The commits between the two sides; click to fold or unfold. | `details.commits` |
+| 14 | View icon | The view shown, paragraphs or sentences; the other icon switches to it (`s`). | `.view-switch` |
+| 15 | Summary line | The counts of the changes. | `.summary .units` |
+| 16 | Settings line | The options of the run that change what the report shows. | `.summary.settings` |
+| 17 | File bar | The file, how it changed and its counts; click to fold or unfold its table. | `details.file > summary` |
+| 18 | File link | The file's name: opens the file (Word, the OpenDocument program, VS Code). | `a.open` |
+| 19 | Language flag | The language the file is read in; hover to see how it was found. | `.flag` |
+| 20 | Fold, closed | Unchanged lines folded away: "⋯ show N unchanged lines" opens them. | `tbody.fold` |
+| 21 | Fold, open | The unchanged lines shown; the bar closes them. The heading bar below hides while it is open. | `tbody.fold` |
+| 22 | Heading bar | The headings the change below is under (also called the path bar). | `tr.hunk` |
+| 23 | Heading link | A heading in the heading bar: opens the file at that heading. | `tr.hunk a.open` |
+| 24 | Line number | The paragraph's number (the line's, in code), and the change's sign: `~` changed, `−` removed, `+` added, `→` `←` moved. | `td.no` |
+| 25 | Old side | The base version. | `td.code.left` |
+| 26 | New side | The target version. | `td.code.right` |
+| 27 | Removed words | Words removed, in red. | `del` |
+| 28 | Added words | Words added, in green. | `ins` |
+| 29 | Changed letters | In a word changed into a similar one, only its changed letters marked. | `ins.partial mark` |
+| 30 | Moved passage | Words moved within or between paragraphs, tinted; hover for where they went. Shown with Moved passages on (`v`). | `span.moved` |
+| 31 | Comment balloon | A comment: green with + added, red with − removed; click to pin its card. | `span.comment` |
+| 32 | Problem badge | ⚠ N: a problem the AI marked; click to pin it and its card. | `.ai-mark` |
+| 33 | Problem card | What is wrong and the fix proposed; click to pin it. | `article.card.problem` |
+| 34 | Comment card | A comment, new or removed: its author, date and text. | `article.comment-card` |
+| 35 | Column edge | Drag to resize the columns; double-click for their usual width. | `.col-resizer` |
+
+### The report's menus: Problems, View, Save
+
+![The report's menus: Problems, View, Save, its elements numbered](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/interface_menus.png)
+
+| # | Name | What it does | In the code |
+|---|---|---|---|
+| 1 | Fix | The problems with a fix, those without, or both. | `.filter-fix` |
+| 2 | Compared by | Paragraphs or Sentences: switches between the two views (`s`). | `data-split-switch` |
+| 3 | Lines between moves | A line joining each move's two places (`l`). | `movelinks` |
+| 4 | Moved passages | Words moved within or between paragraphs shown as moved (`v`). | `passages` |
+| 5 | One column | Old line above new line (`u`). | `unified` |
+| 6 | Formatted | Markdown shown formatted instead of raw (`f`). | `formatted` |
+| 7 | Heading numbers | Headings numbered as an outline, 1., 1.1. (`#`). | `numbered` |
+| 8 | Change highlights | The colours of changed words and lines (`h`). | `highlights` |
+| 9 | Formatting changes | Text made bold, italic, ... marked (`m`). | `formats` |
+| 10 | Paragraph spacing | Less or more space between paragraphs (`[`, `]`). | `.spacing` |
+| 11 | Report as HTML | Saves a copy of the report, with the choices made in it. | `.export-button` |
+
+Not in the picture, as the demo compares a Markdown file: the Problems menu's **Check** filter (`.filter-check`), there when several checks marked problems; its **In the download** and **Resolved** filters and its resolve button (`.resolve-applied`), and the Save menu's documents with the AI's comments and fixes (`.ai-download`), all for Word and OpenDocument files; **Undo all fixes** (`.fixes-all`), once a fix is applied; the **Zoom** (`.zoom`), in prosediff's own window only. The **AI checks drawer** (`#assessment`), opened by the verdict chip, is pictured in [AI assessment](https://github.com/raffaelemancuso/prosediff/blob/master/docs/ai_assessment.md).
+
+### The sentence view
+
+![The sentence view, its elements numbered](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/interface_sentences.png)
+
+| # | Name | What it does | In the code |
+|---|---|---|---|
+| 1 | View icon | Here the sentence view; the other icon switches back to paragraphs (`s`). | `.view-switch` |
+| 2 | Sentence number | Paragraph.sentence: 7.2 is the second sentence of paragraph 7. | `td.no` |
+| 3 | Moved from here | A sentence moved elsewhere (`→`); hover for where it went, and whether it was edited. | `tr.moved-out` |
+| 4 | Moved to here | The same sentence in its new place (`←`). | `tr.moved-in` |
+| 5 | Move line | Joins a move's two places, with Lines between moves on (`l`). | `svg.move-links` |
+
+### Review mode
+
+![Review mode, its elements numbered](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/interface_review.png)
+
+| # | Name | What it does | In the code |
+|---|---|---|---|
+| 1 | Review list | Everything to go through: the AI's assessment, the changes, comments and problems; click one to go to it. | `#review-list` |
+| 2 | List edge | Drag to widen or narrow the list; double-click for its usual width. | `#review-resizer` |
+| 3 | Review bar | The item shown and where it is; ‹ Previous (`k`), Next › (`j`). | `#review-head` |
+| 4 | Item under review | Shown alone, the rest of the report hidden until review mode is left (`r`, Esc). | `tr.replace` |
+<!-- interface map: end -->
+
 ## Documentation
 
 - [The window](https://github.com/raffaelemancuso/prosediff/blob/master/docs/window.md): every field and option of `prosediff-gui`.
@@ -136,6 +284,7 @@ uv run pytest                            # the tests
 uv run playwright install chromium       # once, for the browser tests
 uv run ruff check && uv run ruff format --check
 uv run python docs/make_screenshots.py --assess claude   # the README screenshots
+uv run python docs/make_interface_map.py                 # the map of the interface
 uv run --with pillow python docs/make_icon.py          # the window icons, from docs/logo.svg
 ```
 

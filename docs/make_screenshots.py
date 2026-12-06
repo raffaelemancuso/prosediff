@@ -103,6 +103,8 @@ def demo_repo(root: Path) -> tuple[Path, str]:
     with repo.config_writer() as cw:
         cw.set_value("user", "name", "Anna Keller")
         cw.set_value("user", "email", "anna@example.org")
+        # its own hooks (none), not a global core.hooksPath's (as tests/conftest.py)
+        cw.set_value("core", "hooksPath", ".git/hooks")
     for text, message in ((OLD, "First draft"), (NEW, "Revision after Tom's review")):
         (root / "free_fall.md").write_text(text, encoding="utf-8", newline="\n")
         repo.index.add(["free_fall.md"])
@@ -205,10 +207,12 @@ def shoot_assessment(page_file: Path, out: Path, marks: Path) -> bool:
     return True
 
 
-def shoot_window(repo: Path, out: Path) -> None:
+def shoot_window(repo: Path, out: Path, scale: float = 1, prepare=None, width: int = 940) -> None:
     """The window's Open screen, its page in Playwright's Chromium with the
     App it shows behind it (as pywebview's window has it): the repository
-    shown at SHOWN_PATH, the model lists as the AI reports them."""
+    shown at SHOWN_PATH, the model lists as the AI reports them; width CSS
+    pixels wide, at scale (device pixels per CSS pixel), prepare(page) run on
+    it before."""
 
     class Ui:  # nothing to show but the page itself
         def __getattr__(self, name):
@@ -227,7 +231,7 @@ def shoot_window(repo: Path, out: Path) -> None:
         html = Path(tmp) / "window.html"
         html.write_text(page_html(), encoding="utf-8")
         browser = p.chromium.launch()
-        page = browser.new_page(viewport={"width": 940, "height": 900}, device_scale_factor=1)
+        page = browser.new_page(viewport={"width": width, "height": 900}, device_scale_factor=scale)
         page.expose_function(
             "__call",
             lambda name, args: json.loads(json.dumps(getattr(bridge, name)(*args), default=str)),
@@ -239,12 +243,16 @@ def shoot_window(repo: Path, out: Path) -> None:
         )
         page.goto(html.as_uri())
         page.wait_for_function("document.body.classList.contains('ready')")
-        # as tall as the screen's content, the whole of it in view
+        # as tall as the screen's content, the whole of it in view, the menu
+        # bar above it included
         height = page.evaluate(
-            "document.querySelector('main').scrollHeight"
+            "Math.ceil(document.querySelector('main').getBoundingClientRect().top)"
+            " + document.querySelector('main').scrollHeight"
             " + document.querySelector('footer').offsetHeight"
         )
-        page.set_viewport_size({"width": 940, "height": height})
+        page.set_viewport_size({"width": width, "height": height})
+        if prepare:
+            prepare(page)
         page.screenshot(path=str(out))
         browser.close()
 
