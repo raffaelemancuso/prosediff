@@ -282,7 +282,7 @@ Not in the picture, as the demo compares a Markdown file: the Problems menu's **
 ## Development
 
 ```
-uv run pytest                            # the tests
+uv run pytest                            # the tests, in parallel (-n0: serially)
 uv run playwright install chromium       # once, for the browser tests
 uv run ruff check && uv run ruff format --check
 uv run python docs/make_screenshots.py --assess claude   # the README screenshots

@@ -106,6 +106,7 @@ dev = [
     "playwright>=1.63.0",
     "pytest>=8.4.0",
     "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.16.9",
 ]
 
@@ -115,7 +116,10 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+# In parallel (pytest-xdist): one worker per physical core, each taking a
+# whole test file, so a module's fixtures (a browser, a report) are built
+# once. -n0 runs serially, for a single test or a debugger.
+addopts = "-ra -n auto --dist loadfile"
 # A test over 120 s fails with every thread's stack printed (pytest-timeout).
 timeout = 120
 

@@ -9,7 +9,7 @@ import docx as python_docx
 import odfdo
 from lxml import etree
 
-from prosediff import document
+from prosediff import document, render
 from prosediff.assess import Annotation, Assessment
 from prosediff.sources import read_document
 
@@ -452,3 +452,19 @@ def fake(answer=ANSWER, model: str = "fake-1"):
 
     runner.asked = asked
     return runner
+
+
+def open_report(browser, tmp_path, comparison, **render_options):
+    """The HTML report of comparison, opened in a new page of browser."""
+    out = tmp_path / "page.html"
+    out.write_text(render(comparison, **render_options), encoding="utf-8")
+    page = browser.new_context().new_page()
+    page.goto(out.as_uri())
+    return page
+
+
+def highlighted(page, name: str = "pin") -> str:
+    return page.evaluate(
+        f"""() => {{ const h = CSS.highlights.get("{name}");
+                   return h ? [...h].map(r => r.toString()).join("|") : null; }}"""
+    )

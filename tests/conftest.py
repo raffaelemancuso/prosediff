@@ -1,3 +1,4 @@
+import os
 import sys
 import tempfile
 
@@ -108,7 +109,10 @@ def history_apart(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("PROSEDIFF_LOG_DIR", str(folder / "logs"))
 
 
-TEST_LINK_KEY = "Software/Classes/prosediff-tests".replace("/", chr(92))
+# one key per pytest-xdist worker: each deletes its own when its session ends
+TEST_LINK_KEY = "Software/Classes/prosediff-tests".replace("/", chr(92)) + os.environ.get(
+    "PYTEST_XDIST_WORKER", ""
+)
 
 
 def delete_key(key: str) -> None:
@@ -139,3 +143,17 @@ def link_key_apart():
         yield TEST_LINK_KEY
     if sys.platform == "win32":
         delete_key(TEST_LINK_KEY)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    """Headless Chromium for the browser tests of a module; they are skipped
+    when Playwright's Chromium is not installed."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as e:  # browser not downloaded
+            pytest.skip(f"Chromium not available: {e}")
+        yield b
+        b.close()
