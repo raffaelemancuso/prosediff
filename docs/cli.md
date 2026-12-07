@@ -46,7 +46,7 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--skip-resolved`, `--no-skip-resolved` | leave out the comments of Word and OpenDocument files marked resolved, and their replies: not shown, not sent to the AI (default: on) |
 | `--docx-changes accept-all\|reject-all\|show` | tracked changes in Word and OpenDocument files: accept them all (default), reject them all, or show them as Word does |
 | `--md-filter COMMAND`      | shell command (cmd.exe on Windows, sh elsewhere) that both versions of each Markdown file are piped through before comparing; not applied to Word or OpenDocument files |
-| `--split paragraph\|sentence\|both` | compare the prose of Markdown, Word and OpenDocument files by paragraph, by sentence, or both (switched with `s` in the report). Default: `both` for HTML, `paragraph` for a diff |
+| `--split paragraph\|sentence\|both` | compare the prose of Markdown, Word and OpenDocument files by paragraph, by sentence, or both (switched with `s` in the report). Default: `paragraph`; the sentence pass takes about as long again |
 | `--language CODE`          | language for sentence splitting and hyphenation: a code (`en`, `it`, `pt-br`, ...); `document`, as Word and OpenDocument files mark their text (an error for other files); or `guess`. Default: `document` for documents, `guess` otherwise. An unknown language is split by English rules and not hyphenated |
 | `--encoding NAME`          | encoding of text and Markdown files, e.g. `cp1252`. Default `auto`: UTF-8, else guessed; the report says which |
 | `--move-similarity X`      | how alike (above 0, at most 1) an edited paragraph or line must be to where it reappears to count as moved (default 0.7; 1: only unchanged moves). See [Moved lines](moves.md#moved-lines-algorithm-and-threshold) |

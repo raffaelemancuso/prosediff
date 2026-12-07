@@ -67,7 +67,7 @@ class Run:
     common_only: bool = False
     options: Options = field(default_factory=Options)
     fmt: str = "html"
-    split: str = "both"
+    split: str = "paragraph"
     align: str = "left"
     request: AssessRequest | None = None
     ai_writing: bool = False

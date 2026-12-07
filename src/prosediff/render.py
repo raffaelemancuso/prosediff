@@ -63,9 +63,10 @@ SPLITS = ("paragraph", "sentence", "both")
 
 
 def default_split(fmt: str) -> str:
-    """The split when none is chosen: both for the HTML report, paragraph by
-    paragraph for a diff, which holds one."""
-    return "both" if fmt == "html" else "paragraph"
+    """The split when none is chosen: paragraph by paragraph, for every
+    output. The sentence pass, which takes as long again, runs only when
+    asked for (sentence or both)."""
+    return "paragraph"
 
 
 def check_split(split: str, fmt: str) -> None:

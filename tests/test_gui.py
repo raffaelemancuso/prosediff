@@ -220,7 +220,8 @@ def test_the_stages_are_told(tmp_path):
     old, new = two_files(tmp_path, "One.\n", "Two.\n")
     stages = []
     execute(
-        run_of(Settings(mode="files", old=str(old), new=str(new), open_page=False)), stages.append
+        run_of(Settings(mode="files", old=str(old), new=str(new), split="both", open_page=False)),
+        stages.append,
     )
     read = f"File 1 of 1: {new.name}"
     assert stages == [
@@ -1040,7 +1041,7 @@ def test_compare_by_offers_the_splits_the_output_can_hold(screen, tmp_path):
     tracked changes is: one chosen gives way to Paragraphs, and comes back
     with an output that can hold it, unless another was chosen since."""
     old, new = tmp_path / "a.docx", tmp_path / "b.docx"
-    app = App(screen, Settings(mode="files", old=str(old), new=str(new)))
+    app = App(screen, Settings(mode="files", old=str(old), new=str(new), split="both"))
 
     def choose(fmt):
         app.set("output_format", fmt)

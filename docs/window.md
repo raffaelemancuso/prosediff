@@ -68,7 +68,7 @@ comments (markers, text or none); the document language, which splits
 sentences and hyphenates lines; ignoring whitespace; skipping resolved
 comments (on by default: comments marked resolved in Word or LibreOffice,
 and their replies, are neither shown nor sent to the AI); and "Compare by"
-(paragraphs, sentences, or both, the default). A split the output cannot
+(paragraphs, the default, sentences, or both). A split the output cannot
 hold is greyed out: Both for a diff, Sentences for a tracked-changes
 document. It gives way to Paragraphs until the output can hold it again.
 

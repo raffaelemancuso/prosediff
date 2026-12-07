@@ -186,7 +186,7 @@ class Settings:
     # prosediff's default, which the others follow whatever it becomes
     moved_passages: dict[str, float] = field(default_factory=dict)
     # how prose is compared: one of SPLITS
-    split: str = "both"
+    split: str = "paragraph"
     # a language code; "document": marked in Word and OpenDocument files;
     # "guess": guessed from each file's text; "default": document, else guess
     language: str = DEFAULT
