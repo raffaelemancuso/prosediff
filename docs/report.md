@@ -38,6 +38,8 @@
   or of the old one for text removed; numbered when the headings are
   (**Heading numbers**). While the unchanged lines just above a change
   are open, its heading bar is hidden: those lines show where it is.
+  A click on a line's number folds that line to one line, cut short with
+  "…"; another click, on either side's number, opens it again.
 - **Links to the files**: a file's name, in its header and over each
   side, opens the file, and each heading of a change's heading bar opens
   it at that heading, the old side's read-only (a backup, not to edit by

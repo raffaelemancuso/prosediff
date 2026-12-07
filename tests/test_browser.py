@@ -692,6 +692,40 @@ def test_show_and_hide_all_unchanged_lines(browser, tmp_path):
     page.context.close()
 
 
+def test_line_numbers_line_up(browser, tmp_path):
+    """The numbers of the gutter end in one column, whether or not their line
+    has a sign (~, +, −) and whether or not it came out of a fold."""
+    page = open_report(browser, tmp_path, compare_paths(*folded_docx(tmp_path)))
+    page.locator('[data-unchanged="show"]').click()
+    ends = page.locator("main td.no.l").evaluate_all("""tds => tds.filter(td => td.offsetParent)
+      .map(td => [...td.childNodes].find(n => n.nodeType === 3 && /\\d/.test(n.textContent)))
+      .filter(Boolean).map(n => { const r = document.createRange(); r.selectNode(n);
+        return Math.round(r.getBoundingClientRect().right); })""")
+    assert len(ends) == 30 and len(set(ends)) == 1, ends
+    page.context.close()
+
+
+def test_a_paragraph_folded_and_opened_by_its_number(browser, tmp_path):
+    """A click on a paragraph's number folds it to one line; another click,
+    on either side's number, opens it again."""
+    old, new = tmp_path / "old.md", tmp_path / "new.md"
+    words = " ".join(f"word{i}" for i in range(300))
+    old.write_text(f"{words} end.\n", encoding="utf-8")
+    new.write_text(f"{words} ending.\n", encoding="utf-8")
+    page = open_report(browser, tmp_path, compare_paths(old, new))
+    row = page.locator("main tr.replace").first
+    tall = row.evaluate("r => r.getBoundingClientRect().height")
+    row.locator("td.no.l").click()
+    assert "folded" in row.get_attribute("class")
+    short = row.evaluate("r => r.getBoundingClientRect().height")
+    line = row.locator("td.code.left").evaluate("c => parseFloat(getComputedStyle(c).lineHeight)")
+    assert short < tall and short < 2 * line + 30, (short, tall, line)
+    row.locator("td.no.r").click()
+    assert "folded" not in row.get_attribute("class")
+    assert row.evaluate("r => r.getBoundingClientRect().height") == tall
+    page.context.close()
+
+
 def test_moved_line_numbers_tell_where(browser, tmp_path):
     """Hovering a moved line's number tells where it went; hovering the
     number where it arrived, where it came from; and whether it was edited

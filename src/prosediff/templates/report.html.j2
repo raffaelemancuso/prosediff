@@ -284,7 +284,8 @@ td.no .flag { float: left; font-size: .8em; margin-top: .3em; }
 .images .new img { outline: 3px solid var(--ins-word); }
 table { width: 100%; border-collapse: collapse; table-layout: fixed;
   font: 12px/1.45 ui-monospace, Consolas, "Liberation Mono", monospace; }
-col.no { width: 5.5em; }
+/* Wide enough for a flag, four digits and the sign. */
+col.no { width: 6.5em; }
 td { vertical-align: top; padding: 0 8px; }
 /* Prose: some space between paragraphs (their blank lines are not shown),
    set with the spacing stepper. */
@@ -296,6 +297,12 @@ td.code, td.no { padding-bottom: var(--push, 0px); }
 .spacing { display: inline-flex; align-items: center; gap: 6px; }
 td.no { color: var(--muted); text-align: right; user-select: none;
   border-right: 1px solid var(--border); white-space: nowrap; }
+/* A click on a line's number folds it to one line, cut short; another
+   opens it again. */
+td.no { cursor: pointer; }
+table tr.folded td.code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--muted); }
+table tr.folded td.code br { display: none; }
 /* +, − and ~ in the gutter: the kind of change without relying on colour. */
 .sign { display: inline-block; width: 1.1em; text-align: center; font-weight: 700; }
 tr.delete .sign, tr.replace td.l .sign { color: var(--rem); }
@@ -599,8 +606,8 @@ body.review details.file tbody tr:not(.review-row) { display: none; }
 body.unified colgroup { display: none; }
 body.unified table, body.unified tbody { display: block; }
 body.unified tbody[hidden] { display: none; }
-body.unified tr { display: grid; grid-template-columns: 5.5em 1fr; }
-body.unified table.notes-on tr { grid-template-columns: 5.5em 1fr var(--notes-w); }
+body.unified tr { display: grid; grid-template-columns: 6.5em 1fr; }
+body.unified table.notes-on tr { grid-template-columns: 6.5em 1fr var(--notes-w); }
 body.unified td.no { grid-column: 1; }
 body.unified td.code { grid-column: 2; }
 body.unified td.notes { grid-column: 3; grid-row: 1 / span 2; }
@@ -820,7 +827,7 @@ thead.print, .print-note { display: none; }
    it moved, where it went or came from. #}
 {% macro cells(f, r, side, spoken=none, sign="", plain=none) -%}
 {% set left = side == "left" %}{% set no, lang, label = r[side ~ "_no"], r[side ~ "_lang"], r[side ~ "_label"] %}{% set end = "moved-out" if left else "moved-in" %}{% set move = r.changes[0] if spoken is not none and r.kind == end and r.changes else "" %}
-<td class="no {{ "l" if left else "r" }}"{% if move %} data-move="{{ move | replace(", edited:", "") | capitalize }}"{% if ", edited:" in move %} data-move-edited{% endif %}{% endif %}>{{ gutter_flag(f, no, lang) }}{% if spoken is none %}{{ label or no }}{% else %}{{ (label or no) if no is not none else "" }}<span class="sign" aria-hidden="true">{{ sign }}</span>{% endif %}</td>
+<td class="no {{ "l" if left else "r" }}"{% if move %} data-move="{{ move | replace(", edited:", "") | capitalize }}"{% if ", edited:" in move %} data-move-edited{% endif %}{% endif %}>{{ gutter_flag(f, no, lang) }}{% if spoken is none %}{{ label or no }}<span class="sign" aria-hidden="true"></span>{% else %}{{ (label or no) if no is not none else "" }}<span class="sign" aria-hidden="true">{{ sign }}</span>{% endif %}</td>
 {%- set hy = lang or f.language %}{% set heading = f.headings[side].get(no) if no is not none else none %}<td class="code {{ side }}"{% if lang and lang != f.language %} lang="{{ lang }}"{% endif %}{% if heading %} data-hnum="{{ heading[0] }}" data-hlevel="{{ heading[1] }}"{% endif %}>{% if spoken is not none and r.kind in spoken and no is not none %}<span class="sr">{{ spoken[r.kind] }}, {{ "old" if left else "new" }}: </span>{% endif %}{{ pv(r[side] | hyphenate(hy), plain[side] | hyphenate(hy) if plain else none) }}{% if move %}<span class="print-note" aria-hidden="true">{{ move | replace(", edited:", "") }}</span>{% endif %}</td>
 {%- endmacro %}
 
@@ -1261,6 +1268,12 @@ thead.print, .print-note { display: none; }
     document.querySelectorAll("[data-unchanged], .fold-buttons").forEach(function (b) { b.hidden = true; });
 
   document.addEventListener("click", function (e) {
+    // a line's number: the line folded to one line, or opened again
+    var no = e.target.closest("td.no");
+    if (no && /\d/.test(no.textContent)) {
+      no.parentElement.classList.toggle("folded");
+      return;
+    }
     var expand = e.target.closest(".expand");
     if (expand) {
       unfold(expand.closest("tbody"), expand.getAttribute("aria-expanded") !== "true");
