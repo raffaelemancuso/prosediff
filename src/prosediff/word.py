@@ -45,6 +45,15 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 from docx_plus.styles.inspect import resolve_effective_formatting
 
+# shortcut: private API of docx-plus 0.6.2, whose public resolve_effective_formatting
+# builds a new cache (the theme parsed again) at every call; move to a public
+# cache when docx-plus offers one. Without these names, formatting is resolved
+# uncached, slowly but the same.
+try:
+    from docx_plus.styles.inspect import _resolve_with_cache, _ResolverCache
+except ImportError:
+    _ResolverCache = None
+
 from prosediff.document import (
     EM,
     STRIKE,
@@ -133,6 +142,29 @@ class Reader(DocumentReader):
     plain: frozenset = frozenset()
     # the paragraphs whose mark goes, waiting to join the next (mark_goes)
     joining: list = field(default_factory=list)
+    # (Paragraph or Run, style id) -> style name, lowercase: python-docx finds a
+    # style, and the default one, by walking all the document's styles
+    style_names: dict = field(default_factory=dict)
+    # docx-plus's cache of the document's styles and theme, built once
+    resolver: object = None
+
+    # Styles ---------------------------------------------------------------------
+
+    def style_name(self, x) -> str:
+        """_style_name of a paragraph or a run of this document, remembered."""
+        key = (type(x), x._element.style)
+        name = self.style_names.get(key)
+        if name is None:
+            name = self.style_names[key] = _style_name(x)
+        return name
+
+    def formatting(self, target):
+        """resolve_effective_formatting, through one cache for the document."""
+        if _ResolverCache is None:
+            return resolve_effective_formatting(target)
+        if self.resolver is None:
+            self.resolver = _ResolverCache.for_document(self.document)
+        return _resolve_with_cache(self.resolver, target)
 
     # Paragraph content ----------------------------------------------------------
 
@@ -172,7 +204,7 @@ class Reader(DocumentReader):
         its comments are kept, so its footnote references are not counted.
         """
         r = Run(el, paragraph)
-        styles = styles_of(resolve_effective_formatting(r)) | _character_style(r)
+        styles = styles_of(self.formatting(r)) | _character_style(r, self.style_name(r))
         styles = frozenset(styles - self.plain)
         out: list = []
         for child in el:
@@ -243,10 +275,8 @@ class Reader(DocumentReader):
         """A paragraph's inlines, its edges as they are."""
         doc = self.document.part
         p = Paragraph(el, _Story(doc if part is None else _NotesPart(part, doc)))
-        style = _style_name(p)
-        self.plain = (
-            styles_of(resolve_effective_formatting(p)) if style in HEADING_STYLES else frozenset()
-        )
+        style = self.style_name(p)
+        self.plain = styles_of(self.formatting(p)) if style in HEADING_STYLES else frozenset()
         return self.children(el, p)
 
     def source(self, el, part=None) -> Source:
@@ -281,7 +311,7 @@ class Reader(DocumentReader):
         if not paragraphs:
             return None
         last = paragraphs[-1]
-        style = _style_name(Paragraph(last, _Story(self.document.part)))
+        style = self.style_name(Paragraph(last, _Story(self.document.part)))
         numbered = last.find(f"{qn('w:pPr')}/{qn('w:numPr')}") is not None
         if style in HEADING_STYLES:
             kind = ("heading", HEADING_STYLES[style])
@@ -394,9 +424,10 @@ def _style_name(x) -> str:
     return (x.style.name or "").lower() if x.style is not None else ""
 
 
-def _character_style(r) -> set[str]:
-    """What a run's character style makes it: Strong bold, Emphasis italic."""
-    style = {"strong": STRONG, "emphasis": EM}.get(_style_name(r))
+def _character_style(r, name: str | None = None) -> set[str]:
+    """What a run's character style makes it: Strong bold, Emphasis italic;
+    name its style's name, when already known."""
+    style = {"strong": STRONG, "emphasis": EM}.get(_style_name(r) if name is None else name)
     return {style} if style else set()
 
 
