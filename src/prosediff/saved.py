@@ -8,6 +8,7 @@ are compared again, the answers are not asked for again."""
 import contextlib
 import hashlib
 import json
+import re
 from dataclasses import asdict, fields
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +69,50 @@ def fingerprints(run: Run) -> dict[str, str]:
     return out
 
 
+def run_record(run: Run, report: Path, inputs: dict[str, str] | None = None) -> dict:
+    """The run, as kept with the AI's answers (save) and in the HTML report
+    itself (RUN_ID), to be made again: what was compared, by absolute path
+    (a git BASE is a commit, left as it is), how, and the fingerprints of the
+    files read (inputs, else taken now)."""
+    sides = ("old",) if run.mode == "git" else ("old", "new")
+    absolute = {k: str(Path(getattr(run, k)).resolve()) for k in sides if getattr(run, k)}
+    return {
+        "format": SAVED_FORMAT,
+        "prosediff": package_version(),
+        "run": {**asdict(run), **absolute, "output": str(Path(report).resolve())},
+        "inputs": fingerprints(run) if inputs is None else inputs,
+    }
+
+
+# The id of the script element of an HTML report that keeps its run
+# (run_record), read by run_in_report.
+RUN_ID = "prosediff-run"
+
+
+def run_in_report(path: str | Path) -> Run:
+    """The run an HTML report of prosediff keeps in itself, to make it again
+    (--rerun). SavedError for a file that is not such a report."""
+    path = Path(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise SavedError(f"{path.name} cannot be read: {e}") from e
+    found = re.search(rf'<script type="application/json" id="{RUN_ID}">(.*?)</script>', text, re.S)
+    if found is None:
+        raise SavedError(
+            f"{path.name} is not a report of prosediff, or comes from a prosediff that did "
+            "not keep its run in the report: there is no comparison to run again."
+        )
+    try:
+        data = json.loads(found.group(1))
+        current(data, path)
+        return _run(data["run"])
+    except SavedError:
+        raise
+    except (ValueError, KeyError, TypeError) as e:
+        raise SavedError(f"{path.name}: the run it keeps cannot be read ({e})") from e
+
+
 def save(
     run: Run,
     report: Path,
@@ -79,13 +124,9 @@ def save(
     """Keep the answers beside report (saved_path); its path. inputs: the
     fingerprints of the files the run read, taken as it read them (else
     now). OSError when it cannot be written."""
-    absolute = {k: str(Path(getattr(run, k)).resolve()) for k in ("old", "new") if getattr(run, k)}
     data = {
-        "format": SAVED_FORMAT,
-        "prosediff": package_version(),
+        **run_record(run, report, inputs),
         "saved": datetime.now().isoformat(timespec="seconds"),
-        "run": {**asdict(run), **absolute, "output": str(report.resolve())},
-        "inputs": fingerprints(run) if inputs is None else inputs,
         "assessment": asdict(assessment) if assessment is not None else None,
         "writing": asdict(writing) if writing is not None else None,
         "citations": asdict(citations) if citations is not None else None,

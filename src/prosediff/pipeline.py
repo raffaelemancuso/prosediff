@@ -286,6 +286,11 @@ def execute(
             compared(replace(run.options, by_sentence=True)) if run.split == "both" else None
         )
         split = run.split
+    kept_run = None
+    if run.fmt == "html":
+        from prosediff.saved import run_record  # it reads Run from here
+
+        kept_run = run_record(run, run.output, inputs)
     writer = partial(
         write_output,
         path=run.output,
@@ -296,6 +301,7 @@ def execute(
         sentences=sentences,
         split=split,
         documents=run.documents,
+        run=kept_run,
     )
     write = partial(writer, comparison)
     # no other format has a place for the assessment

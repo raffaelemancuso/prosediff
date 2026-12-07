@@ -54,7 +54,9 @@ marked insertions and deletions, with author and date, for the AI to see
 (in the window, **Tracked changes**). Comments marked resolved are never
 sent unless `--no-skip-resolved`. The AI's answers are saved beside the
 report (`NAME.ai.json`), and `--rebuild` (the window's **Rebuild** tab)
-remakes the report from them without asking the AI again.
+remakes the report from them without asking the AI again. Every HTML report
+also keeps the run that made it, and `--rerun REPORT.html` compares the
+files again as they are now, in its place.
 
 Underneath is a diff made for prose, not code: a self-contained HTML report
 of two versions side by side, each paragraph facing the one it came from,

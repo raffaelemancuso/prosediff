@@ -7,6 +7,7 @@ prosediff --git REPO BASE [TARGET] [options]
 prosediff --files OLD NEW [options]
 prosediff --folders OLD NEW [options]
 prosediff --review FILE --assess AI [options]
+prosediff --rerun REPORT.html [-o OUTPUT] [--open] [--error-window]
 prosediff --setup-git [REPO | --global]
 prosediff --to-markdown FILE
 prosediff --list-models AI
@@ -59,6 +60,8 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--assess-context document\|changes` | what the model reads: the changes and the whole new version (`document`, default), or the changes only |
 | `--assess-instructions TEXT` | your own instructions added to the prompt, or a text file holding them |
 | `--rebuild FILE` | no AI asked: the HTML report made again from the AI's answers saved beside an earlier one (`NAME.ai.json`), or a project holding them (`NAME.prosediff`), the files compared again as then, and refused if a file the AI read, context files included, changed since (its SHA-256 checksum, kept in the answers, another) or is gone; `-o` to write it elsewhere than over that report |
+| `--rerun FILE` | the comparison of an HTML report run again, as the report keeps it (every HTML report holds its run: what was compared, by absolute path, the options, the SHA-256 of the files read), with the files as they are now and no AI asked; the new report replaces it, the old one moved to `old/` beside it, its name starting with when it was written (`old/2026-12-07_17-52-44_prosediff.html`); `-o` to write it elsewhere. A page that is not such a report is refused. The Explorer item "prosediff re-run" runs it on an `.html` file |
+| `--error-window` | with `--rerun`, an error is shown in a window as well as on stderr (for a menu item, whose console closes) |
 | `--assess-file FILE` | another file sent to the AI as context, to draw on, not to assess (PDF, Word, OpenDocument, Markdown or text); repeat it for several |
 | `--assess-prompt TEXT` | a prompt in place of prosediff's own for the assessment (or the review of one file), or a text file holding it; keep its `## Verdict` section |
 | `--assess-writing-prompt TEXT` | the same for `--assess-ai-writing` |

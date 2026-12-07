@@ -7,6 +7,7 @@ import argparse
 import sys
 import time
 from dataclasses import fields, replace
+from datetime import datetime
 from pathlib import Path
 
 import git
@@ -135,6 +136,19 @@ def build_parser() -> argparse.ArgumentParser:
         "a project NAME.prosediff that holds them), the files compared again as then; "
         "refused when a file the AI read (context files included) changed since; -o to "
         "write it elsewhere than over that report",
+    )
+    modes.add_argument(
+        "--rerun",
+        action="store_true",
+        help="the comparison of an HTML report (FILE) run again as the report keeps it, "
+        "with the files as they are now and no AI asked, over that report (the old one "
+        "moved to old/ beside it, its name dated); -o to write it elsewhere",
+    )
+    ap.add_argument(
+        "--error-window",
+        action="store_true",
+        help="with --rerun, show an error in a window too, not only on stderr (for a "
+        "context menu, whose console closes)",
     )
     modes.add_argument(
         "--review",
@@ -578,7 +592,8 @@ def _main(argv: list[str] | None = None) -> int:
     args = ap.parse_intermixed_args(argv)
 
     mode = next(
-        (m for m in ("git", "files", "folders", "review", "rebuild") if getattr(args, m)), None
+        (m for m in ("git", "files", "folders", "review", "rebuild", "rerun") if getattr(args, m)),
+        None,
     )
     for name, act in (
         ("list_models", lambda: _list_models(args.list_models)),
@@ -615,6 +630,12 @@ def _main(argv: list[str] | None = None) -> int:
         if not args.repo or args.base or args.target:
             ap.error("--rebuild takes one FILE, the NAME.ai.json saved beside a report")
         return _from_saved(args)
+    if mode == "rerun":
+        if not args.repo or args.base or args.target:
+            ap.error("--rerun takes one FILE, an HTML report of prosediff")
+        return _rerun(args)
+    if args.error_window:
+        ap.error("--error-window goes with --rerun")
     if not args.base:
         ap.error("--git takes REPO and BASE" if args.git else f"--{mode} takes OLD and NEW")
 
@@ -816,6 +837,63 @@ def _from_saved(args: argparse.Namespace) -> int:
     if args.open:
         open_output(done.path)
     return 0
+
+
+def _rerun(args: argparse.Namespace) -> int:
+    """--rerun FILE: the comparison an HTML report keeps run again, the files
+    as they are now, without the AI; written beside the report first, then
+    put in its place, the old report moved to old/ (its name dated with
+    when it was written), so that a run that fails leaves it as it was."""
+    from prosediff.saved import SavedError, run_in_report
+
+    report = Path(args.repo).resolve()
+    try:
+        run = run_in_report(report)
+    except SavedError as e:
+        return _rerun_failed(str(e), args.error_window)
+    if run.mode == "review":
+        return _rerun_failed(
+            f"{report.name} is a review by the AI, which --rerun does not ask again: "
+            "make it again with --rebuild and its NAME.ai.json",
+            args.error_window,
+        )
+    target = Path(args.output).resolve() if args.output else report
+    fresh = target.with_name(f"{target.stem}.rerun{target.suffix}")
+    run = replace(run, output=fresh, fmt="html", request=None)
+    print(f"{PROG}: running again {report.name}", file=sys.stderr)
+    try:
+        done = execute(run, _told)
+    except (OutputError, FilterError, SourceError, OSError, ValueError, git.GitError) as e:
+        fresh.unlink(missing_ok=True)
+        return _rerun_failed(str(e), args.error_window)
+    if target.exists():
+        stamp = datetime.fromtimestamp(target.stat().st_mtime).strftime("%Y-%m-%d_%H-%M-%S")
+        (target.parent / "old").mkdir(exist_ok=True)
+        target.replace(target.parent / "old" / f"{stamp}_{target.name}")
+    done.path.replace(target)
+    c = done.comparison
+    print(
+        f"{PROG}: {c.base.short}..{c.target.short}: {counted(len(c.files), 'file')}, "
+        f"+{c.counts.additions:,} -{c.counts.deletions:,} -> {target}"
+    )
+    if args.open:
+        open_output(target)
+    return 0
+
+
+def _told(stage: str) -> None:
+    """A stage of the run, in the log and on stderr: --rerun is run from a
+    menu, in a console of its own, and says how far it is."""
+    debuglog.stage(stage)
+    print(f"{PROG}: {stage[0].lower()}{stage[1:]}", file=sys.stderr, flush=True)
+
+
+def _rerun_failed(message: str, window: bool) -> int:
+    """_fail, and, asked for, the error in a window as well."""
+    status = _fail(message)
+    if window:
+        show_error(f"prosediff could not run the report again.\n\n{message}")
+    return status
 
 
 def _review(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:

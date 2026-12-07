@@ -1,6 +1,7 @@
 """Render a Comparison to a self-contained HTML report, to a unified diff
 (prosediff.unified), or to a document of tracked changes (prosediff.tracked)."""
 
+import json
 import os
 import subprocess
 import sys
@@ -158,8 +159,10 @@ def render(
     documents: bool = True,
     documents_of: tuple[Comparison, Assessment] | None = None,
     citations: Assessment | None = None,
+    run: dict | None = None,
 ) -> str:
-    """The HTML report; align ("left" or "justify") sets how wrapped lines are
+    """The HTML report; run, the run that made it (saved.run_record), kept in
+    it to make it again (--rerun). align ("left" or "justify") sets how wrapped lines are
     aligned. split says how the comparison compared prose, "paragraph" or
     "sentence"; given sentences, the same comparison sentence by sentence,
     the report holds both (comparison then paragraph by paragraph), and a
@@ -208,6 +211,8 @@ def render(
         flag_css=flag_css(
             page_flags(comparison) | (page_flags(sentences) if sentences is not None else set())
         ),
+        # "</" escaped: the JSON cannot end its script element
+        run_json=json.dumps(run, ensure_ascii=False).replace("</", "<\\/") if run else "",
     )
 
 
@@ -260,6 +265,7 @@ def write_output(
     documents: bool = True,
     documents_of: tuple[Comparison, Assessment] | None = None,
     citations: Assessment | None = None,
+    run: dict | None = None,
 ) -> Path:
     """Write the HTML report (fmt "html"), the unified diff ("diff"), the word
     diff ("wdiff"), LF line ends on every system, or the Word document
@@ -291,6 +297,7 @@ def write_output(
             documents=documents,
             documents_of=documents_of,
             citations=citations,
+            run=run,
         )
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

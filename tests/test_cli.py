@@ -1,5 +1,6 @@
 """The command line: its options reach the comparison, and its errors."""
 
+import re
 import sys
 
 import pytest
@@ -182,3 +183,30 @@ def test_cli_split(tmp_path, capsys):
             main([*files, *bad])
     err = capsys.readouterr().err
     assert "HTML report" in err and "--sentence-move-similarity: move similarity" in err
+
+
+def test_cli_rerun(tmp_path, capsys):
+    """--rerun runs the comparison an HTML report keeps again, the files as
+    they are now: the new report in its place, the old one in old/, dated;
+    a page that is no such report is refused."""
+    old, new = tmp_path / "a.md", tmp_path / "b.md"
+    old.write_text("One.\n\nTwo.\n", encoding="utf-8")
+    new.write_text("One.\n\nThree.\n", encoding="utf-8")
+    out = tmp_path / "r.html"
+    assert main(["--files", str(old), str(new), "--split", "both", "-o", str(out)]) == 0
+    page = out.read_text(encoding="utf-8")
+    assert 'id="prosediff-run"' in page and "Four" not in page
+    new.write_text("One.\n\nFour.\n", encoding="utf-8")
+    assert main(["--rerun", str(out)]) == 0
+    page = out.read_text(encoding="utf-8")
+    assert "Four" in page and 'data-split="sentence"' in page  # its split kept
+    kept = list((tmp_path / "old").glob("*_r.html"))
+    assert len(kept) == 1 and "Three" in kept[0].read_text(encoding="utf-8")
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_r\.html", kept[0].name)
+    assert not list(tmp_path.glob("*.rerun.html"))
+    other = tmp_path / "other.html"
+    other.write_text("<!DOCTYPE html><p>Hello</p>", encoding="utf-8")
+    assert main(["--rerun", str(other)]) == 1
+    assert "is not a report of prosediff" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(["--files", str(old), str(new), "--error-window"])

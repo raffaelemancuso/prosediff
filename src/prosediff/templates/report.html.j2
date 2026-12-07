@@ -1059,6 +1059,8 @@ thead.print, .print-note { display: none; }
 </main>
 <div id="tip" role="tooltip" hidden></div>
 {% if ai_documents %}<script>{{ fflate }}</script>{% endif %}
+{# The run that made the report, to make it again (--rerun; saved.run_record). #}
+{% if run_json %}<script type="application/json" id="prosediff-run">{{ run_json | safe }}</script>{% endif %}
 {# The choices made in the report, written in by Export HTML (null: none). #}
 <script type="application/json" id="report-choices">null</script>
 <script>
