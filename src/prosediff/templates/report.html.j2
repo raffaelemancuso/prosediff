@@ -229,6 +229,12 @@ body:not(.margin) .col-resizer[data-resize="notes"] { display: none; }
 .summary { color: var(--muted); margin-bottom: 12px; }
 .summary p { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: baseline;
   gap: 4px 8px; }
+/* The summary's buttons (Expand all, Show unchanged, ...) drawn as buttons:
+   a box with a border, not link-coloured text. */
+.summary .pill { color: var(--fg); background: var(--panel); border: 1px solid var(--border);
+  padding: 1px 10px; border-radius: 6px; }
+.summary .pill:hover { background: var(--skip); }
+.summary [hidden] { display: none; }
 .expand { font: inherit; color: var(--link); background: none;
   border: 0; padding: 0; cursor: pointer; }
 .expand:hover { text-decoration: underline; }
@@ -887,11 +893,16 @@ thead.print, .print-note { display: none; }
     {{ n.moved_passages | counted("passage") }} moved within or between them</span>{% endif %}{% if paths and c.files | length == 1 %},
     in {{ paths | join(", ") }}{% endif %}</span></p>
   {% endif %}
+  {% set unchanged_buttons %}<button type="button" class="btn pill" data-unchanged="show">Show unchanged</button>
+  <button type="button" class="btn pill" data-unchanged="hide">Hide unchanged</button>{% endset %}
   {% if c.files | length > 1 %}
   <p class="files-changed"><span>{{ c.files | length | counted("file") }} changed:
   {{ counts(c, unit_of(c.files, split)) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span>
-  <button type="button" class="btn" data-files="open">Expand all</button>
-  <button type="button" class="btn" data-files="close">Collapse all</button></p>
+  <button type="button" class="btn pill" data-files="open">Expand all</button>
+  <button type="button" class="btn pill" data-files="close">Collapse all</button>
+  {{ unchanged_buttons }}</p>
+  {% else %}
+  <p class="fold-buttons">{{ unchanged_buttons }}</p>
   {% endif %}
 </div>
 {% endif %}
@@ -1238,13 +1249,14 @@ thead.print, .print-note { display: none; }
     if (k) foldText(fold, k);
     else { fold.remove(); body.remove(); }
   }
-  // Showing the formatting changes reveals the unchanged lines that have
-  // them.
+  // Showing the formatting changes brings out the unchanged lines that have
+  // them, each alone: the rest of their run stays folded.
   function unfoldFormats() {
-    document.querySelectorAll("tbody[hidden] tr.fmt-row").forEach(function (row) {
-      unfoldAround(row);
-    });
+    document.querySelectorAll("tbody[hidden] tr.fmt-row").forEach(unfoldRow);
   }
+  // No fold anywhere: no buttons to open or close them.
+  if (!document.querySelector("tbody.fold"))
+    document.querySelectorAll("[data-unchanged], .fold-buttons").forEach(function (b) { b.hidden = true; });
 
   document.addEventListener("click", function (e) {
     var expand = e.target.closest(".expand");
@@ -1256,6 +1268,12 @@ thead.print, .print-note { display: none; }
     if (all) {
       var open = all.dataset.files === "open";
       document.querySelectorAll("details.file").forEach(function (d) { d.open = open; });
+      return;
+    }
+    var unchanged = e.target.closest("[data-unchanged]");
+    if (unchanged) {
+      var show = unchanged.dataset.unchanged === "show";
+      document.querySelectorAll("tbody.fold").forEach(function (f) { unfold(f, show); });
       return;
     }
     var splitTo = e.target.closest("[data-split-to]");

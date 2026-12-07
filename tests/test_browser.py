@@ -631,6 +631,67 @@ def test_tracked_and_formatting_changes(browser, tmp_path):
     page.context.close()
 
 
+def folded_docx(tmp_path):
+    """Two Word documents of 30 paragraphs: paragraph 12 made bold, the last
+    one reworded, the rest unchanged."""
+    from helpers import docx_xml, run
+
+    old, new = tmp_path / "old.docx", tmp_path / "new.docx"
+    paras = [run(f"Line {i} of the text.") for i in range(30)]
+    docx_xml(old, "".join(f"<w:p>{p}</w:p>" for p in paras))
+    paras[12] = run("Line 12 of the text.", "<w:rPr><w:b/></w:rPr>")
+    paras[29] = run("Line 29 changed.")
+    docx_xml(new, "".join(f"<w:p>{p}</w:p>" for p in paras))
+    return old, new
+
+
+def test_a_formatting_change_unfolds_its_line_alone(browser, tmp_path):
+    """A line among unchanged ones whose formatting alone changed comes out
+    of its fold, the lines before and after it left folded."""
+    page = open_report(browser, tmp_path, compare_paths(*folded_docx(tmp_path)))
+    split = page.locator("main")
+    assert split.locator("tr.fmt-row").first.is_visible()
+    folds = split.locator(".expand").all_inner_texts()
+    assert [f.replace("show ", "") for f in folds][:2] == [
+        "⋯ 12 unchanged lines",
+        "⋯ 16 unchanged lines",
+    ]
+    assert not split.get_by_text("Line 11 of the text.").first.is_visible()
+    assert not split.get_by_text("Line 13 of the text.").first.is_visible()
+    page.context.close()
+
+
+def test_show_and_hide_all_unchanged_lines(browser, tmp_path):
+    """Show unchanged opens every fold, Hide unchanged closes them all; both
+    are drawn as buttons, as are Expand all and Collapse all."""
+    page = open_report(browser, tmp_path, compare_paths(*folded_docx(tmp_path)))
+    split = page.locator("main")
+    show, hide = page.locator('[data-unchanged="show"]'), page.locator('[data-unchanged="hide"]')
+    assert show.inner_text() == "Show unchanged" and hide.inner_text() == "Hide unchanged"
+    assert show.evaluate("e => getComputedStyle(e).borderTopStyle") == "solid"
+    show.click()
+    assert page.locator("tbody[hidden]").count() == 0
+    assert split.get_by_text("Line 11 of the text.").first.is_visible()
+    assert all(v == "true" for v in split.locator(".expand").evaluate_all(
+        "bs => bs.map(b => b.getAttribute('aria-expanded'))"))
+    hide.click()
+    assert not split.get_by_text("Line 11 of the text.").first.is_visible()
+    assert split.locator("tr.fmt-row").first.is_visible()  # a row brought out stays out
+    page.context.close()
+    # with several files, Expand all and Collapse all are buttons as well
+    old, new = tmp_path / "o", tmp_path / "n"
+    for side, text in ((old, "One.\n"), (new, "Two.\n")):
+        side.mkdir()
+        (side / "a.md").write_text(text, encoding="utf-8")
+        (side / "b.md").write_text(text, encoding="utf-8")
+    page = open_report(browser, tmp_path, compare_paths(old, new))
+    for which in ("open", "close"):
+        b = page.locator(f'[data-files="{which}"]')
+        assert b.evaluate("e => getComputedStyle(e).borderTopStyle") == "solid"
+    assert not page.locator('[data-unchanged="show"]').is_visible()  # no fold to open
+    page.context.close()
+
+
 def test_moved_line_numbers_tell_where(browser, tmp_path):
     """Hovering a moved line's number tells where it went; hovering the
     number where it arrived, where it came from; and whether it was edited

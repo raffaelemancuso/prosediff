@@ -24,7 +24,11 @@
   looked for". Tracked changes and resolved comments are named only when
   a Word or OpenDocument file is compared; "whitespace ignored" only with
   `--ignore-whitespace`.
-- **File list** (several files): each file's counts, linked to its table.
+- **File list** (several files): each file's counts, linked to its table,
+  and the buttons **Expand all** and **Collapse all**, which open and
+  close every file's table.
+- **Show unchanged** and **Hide unchanged**: buttons under the counts that
+  open and close every fold of unchanged lines at once.
 - **File tables**: old beside new, collapsible, the header sticking under
   the top bar (▾ open, ▸ closed). Long lines wrap. Unchanged lines beyond
   the context fold into a "▸ show N unchanged lines" bar, which opens and
@@ -166,7 +170,9 @@ opens with them wherever no choices of its own were kept.
 - **Formatted** hides Markdown syntax and shows emphasis, headings, links
   and a document's bold, italic and the like, in a proportional font.
 - **Formatting changes** marks in amber the words of a Word or OpenDocument
-  file whose formatting alone changed, with what changed on hover.
+  file whose formatting alone changed, with what changed on hover. Each
+  unchanged line with such a change comes out of its fold alone; the rest
+  of the fold stays closed.
 - **Spacing** (− and +, an ARIA spinbutton) applies to Markdown and Word
   documents.
 
