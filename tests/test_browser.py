@@ -483,6 +483,48 @@ def test_a_formatting_change_unfolds_its_line_alone(browser, tmp_path):
     page.context.close()
 
 
+def test_paragraphs_with_only_links_added_stay_folded(browser, tmp_path):
+    """A paragraph whose only change is text made a link stays folded among
+    the unchanged ones, unlike other formatting changes; Show links added
+    brings it out alone, Hide links added folds it back in."""
+    from helpers import docx_xml, run
+
+    old, new = folded_docx(tmp_path)
+    paras = [run(f"Line {i} of the text.") for i in range(30)]
+    paras[5] = (
+        f'{run("Line 5 ")}<w:hyperlink w:anchor="b">{run("of the")}</w:hyperlink>{run(" text.")}'
+    )
+    paras[12] = run("Line 12 of the text.", "<w:rPr><w:b/></w:rPr>")
+    paras[29] = run("Line 29 changed.")
+    docx_xml(new, "".join(f"<w:p>{p}</w:p>" for p in paras))
+    page = open_report(browser, tmp_path, compare_paths(old, new))
+    split = page.locator("main")
+    link_row = split.locator("tr.links-only")
+
+    def folds():
+        return [f.replace("show ", "") for f in split.locator(".expand").all_inner_texts()]
+
+    show, hide = page.locator('[data-links="show"]'), page.locator('[data-links="hide"]')
+    assert show.inner_text() == "Show links added" and hide.inner_text() == "Hide links added"
+    # the buttons on a line of their own, after the counts
+    assert page.locator(".fold-buttons").locator('[data-links="show"]').count() == 1
+    assert not link_row.is_visible()
+    assert split.locator("tr.fmt-row:not(.links-only)").is_visible()
+    assert folds()[:2] == ["⋯ 12 unchanged lines", "⋯ 16 unchanged lines"]
+    show.click()
+    assert link_row.is_visible()
+    assert folds()[:3] == ["⋯ 5 unchanged lines", "⋯ 6 unchanged lines", "⋯ 16 unchanged lines"]
+    hide.click()
+    assert not link_row.is_visible()
+    assert folds()[:2] == ["⋯ 12 unchanged lines", "⋯ 16 unchanged lines"]
+    # folded back into an opened fold: it shows, as the lines around it do
+    show.click()
+    split.locator(".expand").first.click()
+    hide.click()
+    assert link_row.is_visible() and folds()[0] == "⋯ hide 12 unchanged lines"
+    page.context.close()
+
+
 def test_show_and_hide_all_unchanged_lines(browser, tmp_path):
     """Show unchanged opens every fold, Hide unchanged closes them all; both
     are drawn as buttons, as are Expand all and Collapse all."""

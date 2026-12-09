@@ -24,11 +24,15 @@
   looked for". Tracked changes and resolved comments are named only when
   a Word or OpenDocument file is compared; "whitespace ignored" only with
   `--ignore-whitespace`.
-- **File list** (several files): each file's counts, linked to its table,
-  and the buttons **Expand all** and **Collapse all**, which open and
-  close every file's table.
-- **Show unchanged** and **Hide unchanged**: buttons under the counts that
-  open and close every fold of unchanged lines at once.
+- **File list** (several files): each file's counts, linked to its table.
+- **Buttons**, on a line of their own under the counts: **Expand all** and
+  **Collapse all** (several files) open and close every file's table;
+  **Show unchanged** and **Hide unchanged** open and close every fold of
+  unchanged lines at once; **Show links added** and **Hide links added**
+  bring out, or fold back, the unchanged paragraphs whose only change is
+  text made a link (e.g. citations linked to Zotero). Those paragraphs stay
+  folded by default, even with **Formatting changes** on, which brings out
+  the paragraphs with any other formatting change.
 - **File tables**: old beside new, collapsible, the header sticking under
   the top bar (▾ open, ▸ closed). Long lines wrap. Unchanged lines beyond
   the context fold into a "▸ show N unchanged lines" bar, which opens and

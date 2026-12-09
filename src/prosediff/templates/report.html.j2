@@ -900,12 +900,15 @@ thead.print, .print-note { display: none; }
     {{ n.moved_passages | counted("passage") }} moved within or between them</span>{% endif %}{% if paths and c.files | length == 1 %},
     in {{ paths | join(", ") }}{% endif %}</span></p>
   {% endif %}
+  {% set linked = unit_of(c.files, split) ~ "s whose only change is text made a link" %}
   {% set unchanged_buttons %}<button type="button" class="btn pill" data-unchanged="show">Show unchanged</button>
-  <button type="button" class="btn pill" data-unchanged="hide">Hide unchanged</button>{% endset %}
+  <button type="button" class="btn pill" data-unchanged="hide">Hide unchanged</button>
+  <button type="button" class="btn pill" data-links="show" title="Show the {{ linked }}">Show links added</button>
+  <button type="button" class="btn pill" data-links="hide" title="Fold the {{ linked }} among the unchanged ones">Hide links added</button>{% endset %}
   {% if c.files | length > 1 %}
   <p class="files-changed"><span>{{ c.files | length | counted("file") }} changed:
-  {{ counts(c, unit_of(c.files, split)) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span>
-  <button type="button" class="btn pill" data-files="open">Expand all</button>
+  {{ counts(c, unit_of(c.files, split)) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span></p>
+  <p class="fold-buttons"><button type="button" class="btn pill" data-files="open">Expand all</button>
   <button type="button" class="btn pill" data-files="close">Collapse all</button>
   {{ unchanged_buttons }}</p>
   {% else %}
@@ -984,7 +987,7 @@ thead.print, .print-note { display: none; }
     <tbody class="fold"><tr class="skip"><td colspan="{{ width }}"><button type="button" class="expand" aria-expanded="false">⋯ <span class="verb">show </span>{{ r.skipped | counted("unchanged line") }}</button></td></tr></tbody>
     <tbody hidden>
     {% for h in r.hidden %}
-    <tr class="equal{% if h.format_changes %} fmt-row{% endif %}"{% if h.anchor %} id="{{ h.anchor }}"{% endif %}>{{ cells(f, h, "left") }}{{ cells(f, h, "right") }}{% if notes %}<td class="notes"></td>{% endif %}</tr>
+    <tr class="equal{% if h.format_changes %} fmt-row{% endif %}{% if h.links_only %} links-only{% endif %}"{% if h.anchor %} id="{{ h.anchor }}"{% endif %}>{{ cells(f, h, "left") }}{{ cells(f, h, "right") }}{% if notes %}<td class="notes"></td>{% endif %}</tr>
     {% endfor %}
     </tbody>
     {% endif %}
@@ -1244,6 +1247,7 @@ thead.print, .print-note { display: none; }
     if (!fold || !fold.classList.contains("fold")) return;
     var rows = Array.prototype.slice.call(body.rows), k = rows.indexOf(row);
     var shown = document.createElement("tbody");
+    shown.className = "unfolded";
     body.after(shown);
     shown.appendChild(row);
     var after = rows.slice(k + 1);
@@ -1258,14 +1262,71 @@ thead.print, .print-note { display: none; }
     if (k) foldText(fold, k);
     else { fold.remove(); body.remove(); }
   }
+  // The reverse of unfoldRow: a row brought out alone folded back among the
+  // unchanged lines beside it, the runs before and after it joined in one
+  // (open if the run before was), or a fold of its own when none is beside it.
+  function refoldRow(row) {
+    var shown = row.parentElement, prev = shown.previousElementSibling;
+    var next = shown.nextElementSibling;
+    var after = next && next.classList.contains("fold") ? next : null;
+    var fold = prev && prev.previousElementSibling, run = prev;
+    if (!fold || !fold.classList.contains("fold")) {
+      if (after) {
+        fold = after;
+        run = after.nextElementSibling;
+        after = null;
+      } else {
+        fold = document.createElement("tbody");
+        fold.className = "fold";
+        var tr = fold.insertRow(), cell = tr.insertCell(), button = document.createElement("button");
+        tr.className = "skip";
+        cell.colSpan = row.cells.length;
+        button.type = "button";
+        button.className = "expand";
+        cell.appendChild(button);
+        run = document.createElement("tbody");
+        run.hidden = true;
+        shown.before(fold, run);
+      }
+    }
+    run.insertBefore(row, run === prev ? null : run.firstChild);
+    if (after) {
+      var rest = after.nextElementSibling;
+      Array.prototype.slice.call(rest.rows).forEach(function (r) { run.appendChild(r); });
+      after.remove();
+      rest.remove();
+    }
+    shown.remove();
+    foldText(fold, run.rows.length);
+    unfold(fold, !run.hidden);
+  }
+  // The unchanged lines whose only change is text made a link stay folded,
+  // even with the formatting changes shown, until Show links added brings
+  // them out, each alone; Hide links added folds them back (not one with a
+  // card, never left folded away).
+  var linksShown = false;
+  function showLinks(show) {
+    linksShown = show;
+    if (show) document.querySelectorAll("tbody[hidden] tr.links-only").forEach(unfoldRow);
+    else document.querySelectorAll("tbody.unfolded > tr.links-only").forEach(function (row) {
+      if (!row.querySelector(".stack")) refoldRow(row);
+    });
+    findAgain();
+  }
   // Showing the formatting changes brings out the unchanged lines that have
   // them, each alone: the rest of their run stays folded.
   function unfoldFormats() {
-    document.querySelectorAll("tbody[hidden] tr.fmt-row").forEach(unfoldRow);
+    var rows = "tbody[hidden] tr.fmt-row" + (linksShown ? "" : ":not(.links-only)");
+    document.querySelectorAll(rows).forEach(unfoldRow);
   }
-  // No fold anywhere: no buttons to open or close them.
-  if (!document.querySelector("tbody.fold"))
-    document.querySelectorAll("[data-unchanged], .fold-buttons").forEach(function (b) { b.hidden = true; });
+  // No fold anywhere: no buttons to open or close them; no line with links
+  // added alone, none to show them; a line of buttons all hidden, hidden.
+  function hide(b) { b.hidden = true; }
+  if (!document.querySelector("tbody.fold")) document.querySelectorAll("[data-unchanged]").forEach(hide);
+  if (!document.querySelector("tr.links-only")) document.querySelectorAll("[data-links]").forEach(hide);
+  document.querySelectorAll(".fold-buttons").forEach(function (p) {
+    p.hidden = !p.querySelector("button:not([hidden])");
+  });
 
   document.addEventListener("click", function (e) {
     // a line's number: the line folded to one line, or opened again
@@ -1291,6 +1352,8 @@ thead.print, .print-note { display: none; }
       document.querySelectorAll("tbody.fold").forEach(function (f) { unfold(f, show); });
       return;
     }
+    var links = e.target.closest("[data-links]");
+    if (links) { showLinks(links.dataset.links === "show"); return; }
     var splitTo = e.target.closest("[data-split-to]");
     if (splitTo) { setSplit(splitTo.dataset.splitTo === "sentence", true); return; }
     if (e.target.closest("[data-split-switch]")) { flipSplit(); return; }
