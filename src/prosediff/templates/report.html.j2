@@ -419,10 +419,17 @@ svg.new-comment .sign, svg.removed-comment .sign { fill: none; stroke: #fff;
 #tip .when { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 tr.current td, tr.target td { box-shadow: inset 0 2px 0 var(--current); }
 /* room made after a fold, as after a row (--push): blank, under its band */
-tr.skip td, tr.hunk td { padding: 2px 8px calc(2px + var(--push, 0px));
+tr.skip td, tr.hunk td { padding: 2px 8px calc(2px + var(--bar-gap, 0px) + var(--push, 0px));
   font-family: -apple-system, "Segoe UI", sans-serif;
   background: linear-gradient(var(--skip), var(--skip)) no-repeat top left /
-    100% calc(100% - var(--push, 0px)); }
+    100% calc(100% - var(--bar-gap, 0px) - var(--push, 0px)); }
+/* In prose a bar stands halfway between the paragraphs around it: the one
+   above ends with the space between paragraphs, the bar gets the same under
+   its band; a closed fold's bar followed by its heading bar leaves it to
+   that one. */
+table.prose tr.skip td, table.prose tr.hunk td { --bar-gap: var(--para-gap); }
+table.prose tbody.fold:not(.open):has(+ tbody + tbody > tr.hunk:first-child) tr.skip td {
+  --bar-gap: 0px; }
 tr.skip .omitted { color: var(--muted); }
 /* Where a hunk is: the headings above its first change, numbered as the
    headings are. */
