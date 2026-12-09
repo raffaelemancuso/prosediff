@@ -484,9 +484,9 @@ def test_a_formatting_change_unfolds_its_line_alone(browser, tmp_path):
 
 
 def test_paragraphs_with_only_links_added_stay_folded(browser, tmp_path):
-    """A paragraph whose only change is text made a link stays folded among
-    the unchanged ones, unlike other formatting changes; Show links added
-    brings it out alone, Hide links added folds it back in."""
+    """A paragraph whose only change is a link added (or taken off) stays
+    folded among the unchanged ones, unlike other formatting changes; Show
+    link changes brings it out alone, Hide link changes folds it back in."""
     from helpers import docx_xml, run
 
     old, new = folded_docx(tmp_path)
@@ -505,7 +505,7 @@ def test_paragraphs_with_only_links_added_stay_folded(browser, tmp_path):
         return [f.replace("show ", "") for f in split.locator(".expand").all_inner_texts()]
 
     show, hide = page.locator('[data-links="show"]'), page.locator('[data-links="hide"]')
-    assert show.inner_text() == "Show links added" and hide.inner_text() == "Hide links added"
+    assert show.inner_text() == "Show link changes" and hide.inner_text() == "Hide link changes"
     # the buttons on a line of their own, after the counts
     assert page.locator(".fold-buttons").locator('[data-links="show"]').count() == 1
     assert not link_row.is_visible()

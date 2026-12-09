@@ -900,11 +900,11 @@ thead.print, .print-note { display: none; }
     {{ n.moved_passages | counted("passage") }} moved within or between them</span>{% endif %}{% if paths and c.files | length == 1 %},
     in {{ paths | join(", ") }}{% endif %}</span></p>
   {% endif %}
-  {% set linked = unit_of(c.files, split) ~ "s whose only change is text made a link" %}
+  {% set linked = unit_of(c.files, split) ~ "s whose only change is links added or taken off" %}
   {% set unchanged_buttons %}<button type="button" class="btn pill" data-unchanged="show">Show unchanged</button>
   <button type="button" class="btn pill" data-unchanged="hide">Hide unchanged</button>
-  <button type="button" class="btn pill" data-links="show" title="Show the {{ linked }}">Show links added</button>
-  <button type="button" class="btn pill" data-links="hide" title="Fold the {{ linked }} among the unchanged ones">Hide links added</button>{% endset %}
+  <button type="button" class="btn pill" data-links="show" title="Show the {{ linked }}">Show link changes</button>
+  <button type="button" class="btn pill" data-links="hide" title="Fold the {{ linked }} among the unchanged ones">Hide link changes</button>{% endset %}
   {% if c.files | length > 1 %}
   <p class="files-changed"><span>{{ c.files | length | counted("file") }} changed:
   {{ counts(c, unit_of(c.files, split)) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span></p>
@@ -1300,9 +1300,9 @@ thead.print, .print-note { display: none; }
     foldText(fold, run.rows.length);
     unfold(fold, !run.hidden);
   }
-  // The unchanged lines whose only change is text made a link stay folded,
-  // even with the formatting changes shown, until Show links added brings
-  // them out, each alone; Hide links added folds them back (not one with a
+  // The unchanged lines whose only change is links added or taken off stay
+  // folded, even with the formatting changes shown, until Show link changes
+  // brings them out, each alone; Hide link changes folds them back (not one with a
   // card, never left folded away).
   var linksShown = false;
   function showLinks(show) {

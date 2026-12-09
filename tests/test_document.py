@@ -109,9 +109,9 @@ def test_formatting_changes_alone_list_the_file(tmp_path):
 
 
 def test_a_paragraph_whose_only_change_is_a_link_added(tmp_path):
-    """links_only: an unchanged paragraph whose only formatting change is
-    text made a link; a link taken off, a link with another change, or one
-    in a reworded paragraph, is not."""
+    """links_only: an unchanged paragraph whose only formatting changes are
+    links added or taken off; a link with another change, or one in a
+    reworded paragraph, is not."""
     link = f'<w:hyperlink w:anchor="b">{run("cited")}</w:hyperlink>'
     old = docx_xml(
         tmp_path / "old.docx",
@@ -127,7 +127,7 @@ def test_a_paragraph_whose_only_change_is_a_link_added(tmp_path):
         f"<w:p>{run('D ')}{link}{run(' and ')}{link}{run('.')}</w:p>",
     )
     (f,) = compare_paths(old, new, Options(context=None)).files
-    assert [r.links_only for r in f.rows] == [True, False, False, False]
+    assert [r.links_only for r in f.rows] == [True, False, True, False]
     assert f.rows[0].format_changes == ['made "cited" a link']
     assert f.rows[2].format_changes == ['made "cited" not a link']
 

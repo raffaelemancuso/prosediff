@@ -259,12 +259,12 @@ class Row:
 
     @property
     def links_only(self) -> bool:
-        """An unchanged line whose only formatting changes are text made a
-        link (the HTML report keeps it folded until asked)."""
+        """An unchanged line whose only formatting changes are links added
+        or taken off (the HTML report keeps it folded until asked)."""
         return (
             self.kind == "equal"
             and bool(self.format_changes)
-            and all(LINK_MADE.fullmatch(c) for c in self.format_changes)
+            and all(LINK_CHANGED.fullmatch(c) for c in self.format_changes)
         )
 
     @property
@@ -778,8 +778,8 @@ FORMATS = {
     "sub": ("made {} subscript", "made {} not subscript"),
     "link": ("made {} a link", "made {} not a link"),
 }
-# A formatting change that made text a link (Row.links_only).
-LINK_MADE = re.compile(FORMATS["link"][0].replace("{}", '".*"'))
+# A formatting change that made text a link or not a link (Row.links_only).
+LINK_CHANGED = re.compile("|".join(t.replace("{}", '".*"') for t in FORMATS["link"]))
 FMT = Markup('<span class="fmt" data-fmt="{}">{}</span>')
 
 
