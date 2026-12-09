@@ -816,11 +816,14 @@ def format_marks(
     new_f = [formatting(s) for s in new_styles]
     if old_f == new_f:
         return None
+    # one piece per change (formats taken off, put on): text whose unchanged
+    # formatting is mixed ("Aczel" and an italic "et al.") is described once
+    changed = [(o - n, n - o) for o, n in zip(old_f, new_f, strict=False)]
     left, right, changes = [], [], []
-    for start, k in document.runs(zip(old_f, new_f, strict=False)):
+    for start, k in document.runs(changed):
         piece = text[start:k]
         o, n = styled(piece, old_styles[start:k]), styled(piece, new_styles[start:k])
-        if old_f[start] != new_f[start] and piece.strip():
+        if any(changed[start]) and piece.strip():
             what = describe_format(piece, old_f[start], new_f[start])
             changes += what
             o, n = FMT.format("; ".join(what), o), FMT.format("; ".join(what), n)

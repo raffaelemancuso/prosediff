@@ -172,11 +172,8 @@ def test_hyperlink_fields_are_links(tmp_path):
     (f,) = compare_paths(old, new, Options(context=None)).files
     (row,) = f.rows
     assert row.links_only
-    assert row.format_changes == [
-        'made "Aczel" a link',
-        'made "et al." a link',
-        'made "Barrero" a link',
-    ]
+    # one change over text of mixed formatting (the italic "et al.") reads once
+    assert row.format_changes == ['made "Aczel et al." a link', 'made "Barrero" a link']
 
 
 STYLES = (
