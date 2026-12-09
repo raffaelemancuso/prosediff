@@ -132,6 +132,53 @@ def test_a_paragraph_whose_only_change_is_a_link_added(tmp_path):
     assert f.rows[2].format_changes == ['made "cited" not a link']
 
 
+def field(instr, result):
+    """A complex field: its instruction, then its result (XML)."""
+    char = '<w:r><w:fldChar w:fldCharType="{}"/></w:r>'.format
+    return (
+        f"{char('begin')}<w:r><w:instrText>{instr}</w:instrText></w:r>"
+        f"{char('separate')}{result}{char('end')}"
+    )
+
+
+def test_hyperlink_fields_are_links(tmp_path):
+    """A HYPERLINK field is a link to its address, as a w:hyperlink is, its
+    result read across the tracked change it sits in (as docx-zotero-links
+    writes citations in changed text) and run by run; a w:fldSimple too.
+    Other fields (a page reference) stay plain text."""
+    ins = '<w:ins w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z">{}</w:ins>'.format
+    zotero = 'HYPERLINK "zotero://open-pdf/library/items/K?page=1" \\o "Zotero: Aczel"'
+    em = "<w:rPr><w:i/></w:rPr>"
+    body = (
+        f"<w:p>{run('See (')}"
+        + field(zotero, ins(run("Aczel ") + run("et al.", em)))
+        + run("; ")
+        + f"<w:fldSimple w:instr=' HYPERLINK \"https://ex.org\" '>{run('Barrero')}</w:fldSimple>"
+        + run(", p. ")
+        + field("PAGEREF _Ref1 \\h", run("4"))
+        + f"{run(').')}</w:p>"
+    )
+    new = docx_xml(tmp_path / "new.docx", body)
+    from prosediff.document import to_markdown
+
+    assert to_markdown(read_document(new.read_bytes(), "new.docx")) == (
+        "See ([Aczel *et al.*](zotero://open-pdf/library/items/K?page=1); "
+        "[Barrero](https://ex.org), p. 4).\n"
+    )
+    old = docx_xml(
+        tmp_path / "old.docx",
+        f"<w:p>{run('See (Aczel ')}{run('et al.', em)}{run('; Barrero, p. 4).')}</w:p>",
+    )
+    (f,) = compare_paths(old, new, Options(context=None)).files
+    (row,) = f.rows
+    assert row.links_only
+    assert row.format_changes == [
+        'made "Aczel" a link',
+        'made "et al." a link',
+        'made "Barrero" a link',
+    ]
+
+
 STYLES = (
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>'
     "</w:style>"

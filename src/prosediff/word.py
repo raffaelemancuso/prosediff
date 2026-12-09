@@ -12,7 +12,8 @@ where it sits in the text:
   their kind (a heading's text is not marked with what its style already
   makes it, a bold heading's text is not also bold), footnotes and endnotes
   numbered blocks of their own, referenced where they are; each run keeps
-  its styles, each link its target;
+  its styles, each link (a w:hyperlink or a HYPERLINK field, read run by
+  run across the tracked changes it spans) its target;
 - each comment is kept where it starts, for the rest of prosediff to fold
   into a marker and list in the comments panel;
 - tracked changes are settled as asked: accepting keeps the inserted runs
@@ -31,6 +32,7 @@ image is written [image], with its description when it has one, and an
 equation as its text.
 """
 
+import re
 from dataclasses import dataclass, field
 from functools import partial
 from io import BytesIO
@@ -97,6 +99,11 @@ TRANSPARENT = {
 # redline finds the run's characters by the same reading).
 SPACES = {qn(t) for t in ("w:tab", "w:ptab", "w:br", "w:cr")}
 HYPHEN = qn("w:noBreakHyphen")
+# A HYPERLINK field's instruction: its switches (\l "anchor", \o "tooltip",
+# \t "frame" take an argument; \m, \n, \h none), and its address.
+HYPERLINK = re.compile(r"\s*HYPERLINK\b(.*)", re.I | re.S)
+SWITCH = re.compile(r'\\[lot]\s*(?:"[^"]*"|\S+)|\\\w')
+ADDRESS = re.compile(r'"([^"]*)"|(\S+)')
 
 
 class WordError(RuntimeError):
@@ -147,6 +154,9 @@ class Reader(DocumentReader):
     style_names: dict = field(default_factory=dict)
     # docx-plus's cache of the document's styles and theme, built once
     resolver: object = None
+    # the complex fields open in the paragraph being read, innermost last:
+    # [instruction, whether its result is being read]
+    fields: list = field(default_factory=list)
 
     # Styles ---------------------------------------------------------------------
 
@@ -209,7 +219,11 @@ class Reader(DocumentReader):
         out: list = []
         for child in el:
             tag = child.tag
-            if tag == qn("w:t") or (tag == qn("w:delText") and deleted):
+            if tag == qn("w:fldChar"):
+                self.field_char(child.get(qn("w:fldCharType")))
+            elif tag in (qn("w:instrText"), qn("w:delInstrText")) and self.fields:
+                self.fields[-1][0] += child.text or ""
+            elif tag == qn("w:t") or (tag == qn("w:delText") and deleted):
                 out.append(Text(child.text or "", styles))
             elif tag in SPACES:
                 out.append(Text(" ", styles))
@@ -224,7 +238,26 @@ class Reader(DocumentReader):
             elif tag in (qn("w:drawing"), qn("w:pict"), qn("w:object")):
                 descr = next((d.get("descr") for d in child.iter() if d.get("descr")), "")
                 out.append(Image.described(descr))
-        return out
+        target = self.field_link()
+        return [Span("link", out, target=target)] if out and target is not None else out
+
+    def field_char(self, kind: str | None) -> None:
+        """A complex field begins, its result starts, or it ends."""
+        if kind == "begin":
+            self.fields.append(["", False])
+        elif kind == "separate" and self.fields:
+            self.fields[-1][1] = True
+        elif kind == "end" and self.fields:
+            self.fields.pop()
+
+    def field_link(self) -> str | None:
+        """The address of the HYPERLINK field whose result is being read, ""
+        without one; None outside such a field."""
+        for instr, result in reversed(self.fields):
+            target = hyperlink_target(instr) if result else None
+            if target is not None:
+                return target
+        return None
 
     def children(self, el, paragraph, deleted: bool = False, dropping: bool = False) -> list:
         """The inlines of an element's children, tracked changes settled."""
@@ -253,6 +286,12 @@ class Reader(DocumentReader):
                 if rid and rid in paragraph.part.rels:
                     target = paragraph.part.rels[rid].target_ref
                 out.append(Span("link", inner, target=target))
+            elif (
+                tag == qn("w:fldSimple")
+                and (target := hyperlink_target(child.get(qn("w:instr")) or "")) is not None
+            ):
+                inner = self.children(child, paragraph, deleted, dropping)
+                out.append(Span("link", inner, target=target))
             elif tag == qn("w:sdt"):
                 content = child.find(qn("w:sdtContent"))
                 if content is not None:
@@ -261,7 +300,7 @@ class Reader(DocumentReader):
                 out += self.children(child, paragraph, deleted, dropping)
             elif tag in (f"{{{M_NS}}}oMath", f"{{{M_NS}}}oMathPara"):
                 out.append(Text(omml_text(child)))
-        return out
+        return _joined_links(out)
 
     # Blocks -----------------------------------------------------------------------
 
@@ -277,6 +316,7 @@ class Reader(DocumentReader):
         p = Paragraph(el, _Story(doc if part is None else _NotesPart(part, doc)))
         style = self.style_name(p)
         self.plain = styles_of(self.formatting(p)) if style in HEADING_STYLES else frozenset()
+        self.fields = []
         return self.children(el, p)
 
     def source(self, el, part=None) -> Source:
@@ -416,6 +456,34 @@ def comment_inlines(p: Paragraph) -> list[Text]:
             elif f.subscript:
                 styles.add(SUB)
             out.append(Text(r.text, frozenset(styles)))
+    return out
+
+
+def hyperlink_target(instr: str) -> str | None:
+    """The address of a HYPERLINK field's instruction ("" for one to a place
+    in the document only, as a w:hyperlink with only an anchor); None for
+    another field."""
+    m = HYPERLINK.match(instr)
+    if m is None:
+        return None
+    address = ADDRESS.search(SWITCH.sub(" ", m.group(1)))
+    return next((g for g in address.groups() if g is not None), "") if address else ""
+
+
+def _joined_links(inlines: list) -> list:
+    """Adjacent links to one address as one: a field's result is read run by run."""
+    out: list = []
+    for i in inlines:
+        prev = out[-1] if out else None
+        if (
+            isinstance(i, Span)
+            and isinstance(prev, Span)
+            and i.kind == prev.kind == "link"
+            and i.target == prev.target
+        ):
+            out[-1] = Span("link", prev.children + i.children, target=i.target)
+        else:
+            out.append(i)
     return out
 
 
