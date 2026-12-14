@@ -63,7 +63,6 @@ from prosediff.redline import (
     split_before,
     text_element,
 )
-from prosediff.sources import suffix_of
 from prosediff.tracked import TRACKED_FORMATS, author_of, check_tracked, settled
 from prosediff.word import COMMENTS_EXTENDED, W14, W15
 
@@ -168,46 +167,6 @@ def fix_of(line: str, place: Place, note: Annotation) -> list | None:
         end = after(a2) if a2 > a1 else start
         edits.append((start, end, note.replacement[b1:b2]))
     return edits[::-1] or None
-
-
-def with_fixes(lines: list[str], notes: list) -> tuple[list[str], set[int]]:
-    """lines as the notes' fixes leave them, and the indexes of the notes
-    fixed: each note of the new side whose passage is found within one line
-    and has a replacement (fix_of); a fix overlapping another, already made,
-    left out. A document's line keeps its styles, the words put in taking
-    those of the character they replace (or follow)."""
-    hay = haystack(lines)
-    edits: dict[int, list] = {}
-    fixed = set()
-    for k, note in enumerate(notes):
-        if note.side != "new":
-            continue
-        place = locate(lines, note, hay)
-        if place is None:
-            continue
-        found = fix_of(lines[place.j1], place, note)
-        if not found:
-            continue
-        taken = edits.setdefault(place.j1, [])
-        if any((s < e2 and s2 < e) or s == s2 for s, e, _ in found for s2, e2, _ in taken):
-            continue
-        taken += found
-        fixed.add(k)
-    out = list(lines)
-    for j, line_edits in edits.items():
-        line = out[j]
-        styles = getattr(line, "styles", None)
-        for start, end, text in sorted(line_edits, key=lambda x: (x[0], x[1]), reverse=True):
-            if styles is not None:
-                at = (
-                    styles[start]
-                    if start < len(styles)
-                    else (styles[-1] if styles else frozenset())
-                )
-                styles = styles[:start] + [at] * len(text) + styles[end:]
-            line = line[:start] + text + line[end:]
-        out[j] = out[j].replaced(line, styles) if styles is not None else line
-    return out, fixed
 
 
 def whole_words(a: str, b: str) -> list[tuple[int, int, int, int]]:
@@ -691,14 +650,7 @@ class Download:
 
 def document_file(comparison: Comparison) -> tuple[FileDiff, str] | None:
     """The one Word document (or OpenDocument text) of a comparison, compared
-    with another of its kind or reviewed alone (Comparison.single), and its
-    format; None for anything else."""
-    if comparison.single:
-        f = next((f for f in comparison.files if f.new_data and not f.binary), None)
-        fmt = suffix_of(f.new_path).lstrip(".") if f else ""
-        if fmt not in TRACKED_FORMATS or not settled(f, fmt):
-            return None
-        return f, fmt
+    with another of its kind, and its format; None for anything else."""
     for fmt in TRACKED_FORMATS:
         try:
             f = check_tracked(comparison, fmt)
@@ -836,8 +788,7 @@ def downloads(comparison: Comparison, assessment: Assessment | None) -> list[Dow
     """The documents the report offers when the AI marked problems in a Word
     document or an OpenDocument text: the tracked changes with the AI's
     comments (when the new version has no tracked changes of its own), and
-    the new version with its fixes (a document reviewed alone, that one
-    only: it has no changes); none for anything else.
+    the new version with its fixes; none for anything else.
     A document that cannot be made is left out, with a warning: the report
     must not cost it."""
     if assessment is None or assessment.error or not assessment.annotations:
@@ -879,22 +830,20 @@ def downloads(comparison: Comparison, assessment: Assessment | None) -> list[Dow
         red.run()
         return red
 
-    if not comparison.single:  # a document alone has no changes to track
-        made(
-            "the tracked changes with the AI's comments",
-            tracked,
-            False,
-            f"{stem}_tracked_with_AI_comments.{fmt}",
-            "The changes, tracked, with the AI's comments",
-        )
-    which = "document" if comparison.single else "new version"
     made(
-        f"the {which} with the AI's fixes",
+        "the tracked changes with the AI's comments",
+        tracked,
+        False,
+        f"{stem}_tracked_with_AI_comments.{fmt}",
+        "The changes, tracked, with the AI's comments",
+    )
+    made(
+        "the new version with the AI's fixes",
         # the file itself, its own tracked changes (the co-authors') kept as
         # they are, unless the text was read with them rejected or shown
         lambda: red_of(f, author, own=f.document_changes == "accept-all"),
         True,
         f"{stem}_with_AI_fixes.{fmt}",
-        f"The {which} with the AI's fixes, tracked",
+        "The new version with the AI's fixes, tracked",
     )
     return out

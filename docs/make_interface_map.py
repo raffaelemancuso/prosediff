@@ -65,7 +65,7 @@ def card(id_: str) -> str:
 # fmt: off
 WINDOW = [
     Mark("Menu bar", "File: open and save a project (`.prosediff`); Options: save the options for next time, or reset them.", "nav.menubar", "nav.menubar", "r"),
-    Mark("Mode tabs", "What to compare: two versions in a git repository, two files, two folders, one file reviewed by the AI, or a report rebuilt from the AI's saved answers. The Versions card shows the fields of the mode chosen.", ".modes", ".seg.modes", "r"),
+    Mark("Mode tabs", "What to compare: two versions in a git repository, two files, two folders, or a report rebuilt from the AI's saved answers. The Versions card shows the fields of the mode chosen.", ".modes", ".seg.modes", "r"),
     Mark("Versions card", "What is compared.", "card:source", card("source"), "l"),
     Mark("Repository", "The git repository, or a folder in it.", "#f-repo", "#f-repo"),
     Mark("Choose button", "Chooses the repository in a dialog; in the Files and Folders modes each field has one, and a button swaps the two.", 'data-act="pick"', '[data-act="pick"][data-arg="repo"]', "tr"),
@@ -107,7 +107,7 @@ WINDOW = [
     Mark("Save AI prompt", "Puts in the report the exact text the AI was sent.", "assess_save_prompt", switch("assess_save_prompt"), "l"),
     Mark("Status line", "What the window is doing; here, the commits listed.", ".status", "footer .bar .status", "r"),
     Mark("Advanced settings", "Opens the settings few change: context lines, alignment, moved text, encoding, AI timeout.", 'data-dialog="advanced"', 'footer [data-dialog="advanced"]', "l"),
-    Mark("Compare button", "Runs the comparison (Ctrl+Enter); Review in the One file mode.", "#run", "#run", "t"),
+    Mark("Compare button", "Runs the comparison (Ctrl+Enter).", "#run", "#run", "t"),
 ]
 WINDOW_NOTE = (
     "Not in the picture: the **Progress log** (`#progress`), under the cards while a comparison "

@@ -4,8 +4,7 @@ version is better than the old, what changed, and what to fix.
 The changes go to the model as the word diff of the comparison
 ([-removed-]{+added+}, comments in CriticMarkup), with, by default, the
 whole new version, for the model to check the changes against the rest of
-the document. A file alone (diff.review_file) is reviewed instead, whole, no
-diff sent (kind "review"). Three kinds of backend answer, each an
+the document. Three kinds of backend answer, each an
 optional extra of prosediff:
 
 - "claude": Claude Code, through the Claude Agent SDK (prosediff[claude]),
@@ -55,9 +54,6 @@ SUBSCRIPTIONS = {"claude": "claude", "codex": "codex"}
 # claude asks for it by giving no model.
 CLAUDE_DEFAULT = "default"
 VERDICTS = ("improves", "mixed", "worsens")
-# The verdicts of the review of one document alone (kind "review"): good,
-# fair or poor.
-REVIEW_VERDICTS = ("good", "fair", "poor")
 # The verdicts of the second assessment, whether the new text reads as written
 # by an AI (an assessment of kind "writing"): likely, possibly or unlikely.
 WRITING_VERDICTS = ("likely", "possibly", "unlikely")
@@ -108,7 +104,7 @@ are none."""
 # What every check is sent first, the same for all of them: the system prompt
 # (SHARED, then DOCUMENTS for Word and OpenDocument files), then the material
 # (the document or the changes, the other files, the instructions of the
-# person asking); its own task (SYSTEM, SYSTEM_REVIEW, ...) comes last, in
+# person asking); its own task (SYSTEM, SYSTEM_WRITING, ...) comes last, in
 # <task> tags. A provider that caches what a request begins with then reads
 # the material once for all the checks of a run (cached_message).
 SHARED = """\
@@ -150,36 +146,6 @@ A short list of what the changes do well.
 
 {CLOSING}"""
 
-# The review of one document alone, not of changes (kind "review"; the
-# comparison's single file).
-SYSTEM_REVIEW = f"""\
-You are an experienced editor and peer reviewer of academic and professional \
-writing. You are given a document to review, whole; {{>>Author (date): \
-text<<}} is a comment its authors or reviewers left in it.
-
-Assess the document as a whole: its argument, structure, clarity, concision, \
-accuracy and consistency, not personal taste. Look for errors: claims not \
-supported, results misstated or inconsistent between sections, broken or \
-unfinished sentences, placeholders, citations or cross-references left \
-dangling, inconsistent spelling or terms, grammar and typing errors. Say what \
-the comments ask for and whether the text answers them.
-
-Answer in Markdown with exactly these sections:
-
-## Verdict
-The first word, in bold, is one of **Good**, **Fair** or **Poor**; then two \
-or three sentences on why.
-
-## Summary
-What the document sets out to do, and how, in a few sentences.
-
-## Strengths
-A short list of what the document does well.
-
-{PROBLEMS_SECTION}
-
-{CLOSING}"""
-
 # The second assessment, of kind "writing", asked apart: whether
 # the text the changes added reads as written by an AI. Such a judgement is
 # circumstantial, and the model is told so.
@@ -199,30 +165,6 @@ Answer in Markdown with exactly these sections:
 The first word, in bold, is one of **Likely**, **Possibly** or **Unlikely** \
 (that the new text was written by an AI); then two or three sentences on why, \
 and how sure you can be.
-
-{AI_SECTIONS}
-
-{CLOSING}"""
-
-# The same question of one document alone (kind "writing", reviewing one
-# file): with no unchanged text to weigh it against, a weaker judgement, and
-# the model is told so.
-SYSTEM_WRITING_REVIEW = f"""\
-You are an experienced editor. You are given a document, whole; {{>>Author \
-(date): text<<}} is a comment its authors or reviewers left in it.
-
-Assess whether the document, or parts of it, reads as written by a \
-generative AI, a large language model, rather than by its authors. \
-{AI_SIGNS} passages whose register or vocabulary differs from the rest. \
-There is no earlier version to compare with, so weigh the parts of the \
-document against each other. {AI_CAVEAT}
-
-Answer in Markdown with exactly these sections:
-
-## Verdict
-The first word, in bold, is one of **Likely**, **Possibly** or **Unlikely** \
-(that the document, or parts of it, was written by an AI); then two or three \
-sentences on why, and how sure you can be.
 
 {AI_SECTIONS}
 
@@ -266,24 +208,6 @@ The first word, in bold, is one of **None** (the changes added no citation), \
 **Sound**, **Doubtful** or **Problems**; then two or three sentences on why.
 
 {CITATIONS_SECTIONS}
-
-{CLOSING}"""
-
-# The same of one document alone: every citation in it, none being new.
-SYSTEM_CITATIONS_REVIEW = f"""You are an experienced editor and fact-checker \
-of academic writing. You are given a document, whole; {{>>Author (date): \
-text<<}} is a comment its authors or reviewers left in it.
-
-Find the citations in the document: references to a source (an author and \
-year, a number in brackets, a footnote, a pandoc [@key]). {CITATIONS_TASK}
-
-Answer in Markdown with exactly these sections:
-
-## Verdict
-The first word, in bold, is one of **None** (the document cites nothing), \
-**Sound**, **Doubtful** or **Problems**; then two or three sentences on why.
-
-{CITATIONS_SECTIONS.replace("## New citations", "## Citations with a problem")}
 
 {CLOSING}"""
 
@@ -362,27 +286,6 @@ diff's markers ([- -], {+ +}, {>> <<}) nor the notation of a document's \
 formatting (# for a heading, • for a list item, **bold**, *italic*, [^1] \
 for a footnote reference). Write [] when nothing is to be marked."""
 
-# ANNOTATE_WRITING for a document read alone: any of its passages.
-ANNOTATE_WRITING_REVIEW = """
-
-Then, after the sections, mark in the text each passage of the document that \
-reads as written by an AI, a sentence or a few, not single words, and only \
-where the signs are clear, in one fenced code block of language json holding \
-a list; each item an object with these keys:
-- "start": the first 3 to 8 words of the passage, copied exactly from the \
-document, punctuation included;
-- "end": its last 3 to 8 words, copied exactly (the same as "start" for a \
-short passage);
-- "problem": the signs of AI writing it shows, in a sentence.
-A program uses these words to find the passage: it searches the text for \
-"start" and "end" character for character. So copy them exactly from the \
-document as it is written here (the same spelling, capitals, spacing, \
-punctuation, quotes, dashes, symbols and equations), never retyped, \
-corrected, translated or tidied. Never copy the comments' markers ({>> <<}) \
-nor the notation of a document's formatting (# for a heading, • for a list \
-item, **bold**, *italic*, [^1] for a footnote reference). Write [] when \
-nothing is to be marked."""
-
 # Added to SYSTEM_CITATIONS: each new citation marked where it is cited.
 ANNOTATE_CITATIONS = """
 
@@ -404,28 +307,6 @@ markers ([- -], {+ +}, {>> <<}) nor the notation of a document's formatting \
 (# for a heading, • for a list item, **bold**, *italic*, [^1] for a footnote \
 reference). Write [] when nothing is to be marked."""
 
-# ANNOTATE_CITATIONS for a document read alone: the citations with a
-# problem only, a document citing a great many.
-ANNOTATE_CITATIONS_REVIEW = """
-
-Then, after the sections, mark in the text each citation with a problem, in \
-one fenced code block of language json holding a list; each item an object \
-with these keys:
-- "start": the first 3 to 8 words of the sentence that cites it, copied \
-exactly from the document, punctuation included;
-- "end": its last 3 to 8 words, the citation included, copied exactly;
-- "problem": the citation as written and what is wrong with it, in a \
-sentence ("Rossi et al. (2021): not in the reference list.");
-- "solution": what to check or do, in a sentence; "" when nothing.
-A program uses these words to find the passage: it searches the text for \
-"start" and "end" character for character. So copy them exactly from the \
-document as it is written here (the same spelling, capitals, spacing, \
-punctuation, quotes, dashes, symbols and equations), never retyped, \
-corrected, translated or tidied. Never copy the comments' markers ({>> <<}) \
-nor the notation of a document's formatting (# for a heading, • for a list \
-item, **bold**, *italic*, [^1] for a footnote reference). Write [] when \
-nothing is to be marked."""
-
 
 def _reworded(text: str, changes: dict[str, str]) -> str:
     """text with each of changes made; every one must be found."""
@@ -436,23 +317,8 @@ def _reworded(text: str, changes: dict[str, str]) -> str:
     return text
 
 
-# ANNOTATE for a document reviewed alone: no sides, no diff.
-ANNOTATE_REVIEW = _reworded(
-    ANNOTATE,
-    {
-        "each passage the changes made or touched that has": "each passage that has",
-        '- "side": "new" for a passage of the new version, "old" for text only the old '
-        "version has (a removal);\n": "",
-        "copied exactly from that version": "copied exactly from the document",
-        ", a passage of the old version)": ")",
-        "from that version as it is written here": "from the document as it is written here",
-        "the diff's markers ([- -], {+ +}, {>> <<})": "the comments' markers ({>> <<})",
-    },
-)
-
-
 def no_edits(marks: str) -> str:
-    """ANNOTATE (or ANNOTATE_REVIEW) when the AI may not edit the text: the
+    """ANNOTATE when the AI may not edit the text: the
     problems marked, no passage rewritten, no key "replacement"."""
     out, n = re.subn(r'- "replacement":.*?paragraph\.\n', "", marks, flags=re.S)
     if n != 1:
@@ -700,11 +566,10 @@ class AssessRequest:
     problems in the text (annotate: Assessment.annotations), who its
     comments in the Word and OpenDocument documents are by (author; "":
     Assessment.title), the prompts in place of prosediff's (text, or a
-    file; "": prosediff's, default_system): system for the assessment or
-    the review, writing_system for whether the new text reads as written
-    by an AI. Whether the
-    new text reads as written by an AI is asked apart, a second time
-    (assess_comparison with kind "writing")."""
+    file; "": prosediff's, default_system): system for the assessment,
+    writing_system for whether the new text reads as written by an AI.
+    Whether the new text reads as written by an AI is asked apart, a second
+    time (assess_comparison with kind "writing")."""
 
     spec: str
     effort: str = ""
@@ -728,32 +593,26 @@ class AssessRequest:
     citations_system: str = ""
 
 
-def default_system(kind: str, single: bool = False) -> str:
-    """prosediff's own prompt for an assessment of kind ("value",
-    "review", "writing" or "citations"; single: "writing" or "citations"
-    of one file reviewed alone), the one AssessRequest.system
-    (writing_system, citations_system for those) replaces."""
-    if kind == "writing":
-        return SYSTEM_WRITING_REVIEW if single else SYSTEM_WRITING
-    if kind == "citations":
-        return SYSTEM_CITATIONS_REVIEW if single else SYSTEM_CITATIONS
-    return SYSTEM_REVIEW if kind == "review" else SYSTEM
+def default_system(kind: str) -> str:
+    """prosediff's own prompt for an assessment of kind ("value", "writing"
+    or "citations"), the one AssessRequest.system (writing_system,
+    citations_system for those) replaces."""
+    return {"writing": SYSTEM_WRITING, "citations": SYSTEM_CITATIONS}.get(kind, SYSTEM)
 
 
-def system_of(request: AssessRequest, kind: str, single: bool = False) -> str:
+def system_of(request: AssessRequest, kind: str) -> str:
     """The prompt an assessment of kind is sent first: the request's own,
     or prosediff's."""
     own = {"writing": request.writing_system, "citations": request.citations_system}.get(
         kind, request.system
     )
-    return instructions_from(own) or default_system(kind, single)
+    return instructions_from(own) or default_system(kind)
 
 
 @dataclass
 class Assessment:
     """What a model made of the changes: their value (kind "value"), or
-    whether their new text reads as written by an AI ("writing"); or what
-    it made of one document alone ("review")."""
+    whether their new text reads as written by an AI ("writing")."""
 
     backend: str  # as asked: "claude", "codex/gpt-5.5", "ollama/qwen3"
     markdown: str = ""
@@ -792,13 +651,11 @@ class Assessment:
     @property
     def verdict(self) -> str:
         """ "improves", "mixed" or "worsens" (for a "writing" assessment,
-        "likely", "possibly" or "unlikely"; for a "review", "good", "fair"
-        or "poor"), from the Verdict section; "" when the model gave none of
-        them."""
+        "likely", "possibly" or "unlikely"), from the Verdict section; ""
+        when the model gave none of them."""
         words = re.findall(r"[A-Za-z]+", self.verdict_section or self.markdown[:200])
         verdicts = {
             "writing": WRITING_VERDICTS,
-            "review": REVIEW_VERDICTS,
             "citations": CITATION_VERDICTS,
         }.get(self.kind, VERDICTS)
         return next((w.lower() for w in words if w.lower() in verdicts), "")
@@ -948,22 +805,7 @@ def prompt_for(
         f"<diff>\n{cut(diff, MAX_DIFF_CHARS, 'diff')}\n</diff>"
     )
     parts += references
-    parts += instructions_part(instructions, "assessment")
-    return "\n\n".join(parts)
-
-
-def review_prompt_for(
-    document: str, subject: str, instructions: str = "", references: list[str] = ()
-) -> str:
-    """The message the model is sent to review one document alone: the
-    document, the other files sent as context, and the instructions of the
-    person asking."""
-    parts = [
-        f"The document to review, {subject}:\n\n"
-        f"<document>\n{cut(document, MAX_DIFF_CHARS, 'document')}\n</document>"
-    ]
-    parts += references
-    parts += instructions_part(instructions, "review")
+    parts += instructions_part(instructions)
     return "\n\n".join(parts)
 
 
@@ -992,13 +834,13 @@ def references_part(files) -> list[str]:
     ]
 
 
-def instructions_part(instructions: str, what: str) -> list[str]:
+def instructions_part(instructions: str) -> list[str]:
     """The part of the message giving the instructions of the person
-    asking for this what (an assessment, a review); none without them."""
+    asking for this assessment; none without them."""
     if not instructions.strip():
         return []
     return [
-        f"The instructions of the person asking for this {what}, to follow within the "
+        f"The instructions of the person asking for this assessment, to follow within the "
         f"format the task below asks for:\n\n<instructions>\n{instructions.strip()}\n"
         "</instructions>"
     ]
@@ -1253,7 +1095,6 @@ def assess(
     runner: Runner | None = None,
     documents: bool = False,
     kind: str = "value",
-    single: bool = False,
     report: Callable[[Live], None] | None = None,
 ) -> Assessment:
     """An assessment of the changes of a word diff by the AI request names;
@@ -1265,21 +1106,13 @@ def assess(
     changes added (SYSTEM_CITATIONS), each marked. kind "writing" asks
     instead whether the new text reads as written by an AI
     (SYSTEM_WRITING), no problem marked
-    in the text. kind "review" reviews document alone, diff unused
-    (SYSTEM_REVIEW): what a file reviewed alone is worth, its problems
-    marked when asked; kind "writing" with single asks of document alone
-    whether it reads as written by an AI (SYSTEM_WRITING_REVIEW). It never
-    raises: a failure is its error. report, given, hears what the model is
+    in the text. It never raises: a failure is its error. report, given, hears what the model is
     doing while it answers (Live)."""
     runner = runner or run_backend
     started = time.monotonic()
-    # the document read alone, whole, diff unused
-    review = kind == "review" or single
     context = request.context if request.context in CONTEXTS else "document"
-    if context == "changes" and not review:
+    if context == "changes":
         document = ""
-    if review:
-        context = ""  # the document is all it reads
     made = Assessment(
         request.spec,
         effort=request.effort,
@@ -1291,31 +1124,25 @@ def assess(
     writing = kind == "writing"
     if writing:
         annotate = request.mark_writing
-        marks = (ANNOTATE_WRITING_REVIEW if single else ANNOTATE_WRITING) if annotate else ""
+        marks = ANNOTATE_WRITING if annotate else ""
     elif kind == "citations":  # marking is what it is for
         annotate = True
-        marks = ANNOTATE_CITATIONS_REVIEW if single else ANNOTATE_CITATIONS
+        marks = ANNOTATE_CITATIONS
     else:
-        annotate = request.annotate and kind in ("value", "review")
-        marks = (ANNOTATE_REVIEW if review else ANNOTATE) if annotate else ""
+        annotate = request.annotate and kind == "value"
+        marks = ANNOTATE if annotate else ""
         if marks and not request.edits:
             marks = no_edits(marks)
     try:
         backend, model = parse_backend(request.spec)
         instructions = instructions_from(request.instructions)
-        if review:
-            if not document.strip():
-                raise AssessError("the document has no text to review")
-        elif not diff.strip():
+        if not diff.strip():
             raise AssessError("there are no changes to assess")
         references = references_part(request.files)
-        if review:
-            prompt = review_prompt_for(document, subject, instructions, references)
-        else:
-            prompt = prompt_for(diff, subject, document, instructions, references)
+        prompt = prompt_for(diff, subject, document, instructions, references)
         # the same system prompt and material for every check, its task last
         system = SHARED + (DOCUMENTS if documents else "")
-        prompt = with_task(prompt, system_of(request, kind, single) + marks)
+        prompt = with_task(prompt, system_of(request, kind) + marks)
         made.system, made.prompt = system, prompt  # kept even if the model then fails
         tracked = Live(report=report)
         token = _LIVE.set(tracked)

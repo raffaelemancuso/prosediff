@@ -12,8 +12,6 @@ installed with prosediff), and follow its light or dark mode.
 - `prosediff-gui FOLDER`, a folder in no git repository (a backup, say,
   opened from Explorer's context menu), opens it on the **Folders** tab
   with the folder as the old one; choose the new one.
-- `prosediff-gui FILE.docx` (or `.odt`, `.md`) opens it on the **One file**
-  tab, the file filled in, to review it alone.
 - `prosediff-gui NAME.ai.json` (any `.json` file) opens it on the
   **Rebuild** tab, the AI's saved answers filled in, to make the report
   again.
@@ -49,11 +47,6 @@ The segmented button at the top chooses what is compared:
 - **Folders**: two folders; only the files matching "Only" (`--include`)
   are compared, and with **Only the files in both folders**
   (`--common-only`) only those at the same path in both.
-- **One file**: a file reviewed whole by the AI (see
-  [Reviewing one file](ai_assessment.md#reviewing-one-file)). Compare
-  becomes **Review**, the output is `NAME_review.html` next to the file,
-  and the options only a comparison has are left out. Going from it to
-  **Files**, the file reviewed becomes the old version.
 - **Rebuild**: a report made again from the AI's answers saved beside it
   (`NAME.ai.json`), without asking the AI (`--rebuild`): the Comparison
   and AI cards are left out, the run's own settings used; the report is
@@ -90,15 +83,15 @@ name can be typed, and the button beside each lists them all); what it
 **Reads**; your **Instructions**, typed, written in a large box in a dialog
 of their own (the pencil button), or from a text file; in that dialog,
 prosediff's own prompts too, to edit (**Restore
-default** puts prosediff's back): for one file, the review's; for two
-versions, the assessment's and the AI-writing check's; **Other files** to
+default** puts prosediff's back): the assessment's, the AI-writing check's
+and the citations check's; **Other files** to
 send as context (a switch, and **Files…**, their list in a dialog of its
 own, resized by dragging its sides or corners, sorted by **File** or
 **Folder** when a heading is clicked, with
 **Add…** for several at once: PDF, Word, OpenDocument, Markdown or text;
 **Remove** (Delete) for those chosen, the next one chosen after them, and
 **Remove all**;
-a file analysed, one of the two compared, the one reviewed, or one in a
+a file analysed, one of the two compared, or one in a
 folder or repository compared, is refused); who its comments in the Word and OpenDocument documents are by
 (**Author**, of its comments and tracked changes; empty: the AI and its model); whether it marks problems in the text
 (**Mark problems in the text**, on by default); whether it may
@@ -106,7 +99,7 @@ edit the text (**Allow text edits**, on by default: its fixes as
 rewordings, tracked changes in the documents); and
 whether it also marks the passages that read as AI-written (**Mark
 AI-written passages**, asked with the **AI writing** check and greyed out
-without it: comparing, only text the changes added; one file, any passage);
+without it: only text the changes added);
 whether the prompt is saved in the report.
 
 **Checks** are what the AI is asked, each a call of its own, all made at
@@ -160,7 +153,7 @@ finding out afterwards what a run did and why it failed, in
 The **File** menu saves and opens projects (`NAME.prosediff`, a JSON
 file). **Save project** (Ctrl+S; **Save project as…** for another file)
 keeps every setting shown: what is compared (the repository, the files,
-the folders, the file reviewed), the other files sent to the AI as
+the folders), the other files sent to the AI as
 context, the comparison and output options, the AI and its prompts. It
 also keeps the AI's answers of the last report it assessed in the window,
 with the checksum (SHA-256) of every file the AI read: the files compared

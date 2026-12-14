@@ -70,7 +70,7 @@ author, date and formatted text; a problem's card, what is wrong and the
 fix proposed. A paragraph with a card is never folded away. Comments
 marked resolved in Word or LibreOffice, and their replies, have no card
 and no marker: by default they are left out of the report, and the AI is
-never sent them, both when comparing and when reviewing one file
+never sent them
 (`--no-skip-resolved` keeps them; see [How it works](how_it_works.md)).
 
 In the text, a comment is a 💬 balloon, green with + when added, red with −
@@ -151,19 +151,9 @@ opens with them wherever no choices of its own were kept.
   others lose their card and their
   badge and leave Review's list, and the problems' ◀ ▶ skip them. A
   problem that stops matching, a box clicked, goes at once.
-- **A fix already applied:** in the report of one file's fixes, a
-  problem whose fix the version on the right holds has a green card that
-  says so, its **Resolved** box ticked from the start; in the documents, its comment starts with
-  "✓ Fix already applied" in bold and ends saying that the
-  tracked change on the passage is the fix: accept it to keep it, reject
-  it to undo it.
 - **A problem that comes with a fix** (the AI rewrote the passage) has a
   **Fix** tag on its card and the words it puts in (**Fix:** "…").
-  Pinned, in the report of one file's fixes, its fix's words in the
-  version on the right are highlighted with the passage. **↶ Undo fix**
-  undoes it: the version on the right shows the original words again,
-  the passage loses its change marks, and the documents to download
-  leave the fix out, its comment kept and saying it was undone;
+  **↶ Undo fix** undoes it: the documents to download leave the fix out, its comment kept and saying it was undone;
   **↷ Redo fix** makes it again.
 - **These choices are kept** (In the download, Resolved, a fix undone):
   in prosediff's window, in the project open (see

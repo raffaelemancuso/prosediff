@@ -6,7 +6,6 @@
 prosediff --git REPO BASE [TARGET] [options]
 prosediff --files OLD NEW [options]
 prosediff --folders OLD NEW [options]
-prosediff --review FILE --assess AI [options]
 prosediff --rerun REPORT.html [-o OUTPUT] [--open] [--error-window]
 prosediff --setup-git [REPO | --global]
 prosediff --to-markdown FILE
@@ -29,7 +28,6 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--git REPO BASE [TARGET]` | compare commits of a git repository. REPO: the repository or any folder inside it; BASE: the older commit (hash, branch, tag, `HEAD~2`, ...); TARGET: the newer commit. Without TARGET, BASE is compared with the working tree (tracked files), as `git diff BASE` does |
 | `--files OLD NEW`          | compare two files, outside git |
 | `--folders OLD NEW`        | compare two folders, file by file, outside git |
-| `--review FILE`            | review one file whole, without comparing, by the AI `--assess` names (required). Writes `NAME_review.html` next to it by default (see [Reviewing one file](ai_assessment.md#reviewing-one-file)) |
 | `--include PATTERNS`       | with `--folders`, compare only files matching these glob patterns, quoted and separated by `\|`. A pattern matches the name, or the relative path if it has a `/`, ignoring case. Default `"*.docx\|*.odt\|*.md\|*.typ\|*.txt"`; `""` compares every file. Office lock files are always skipped |
 | `--common-only`            | with `--folders`, compare only the files found at the same path in both folders: those only in one (added, deleted or renamed) are left out |
 | `--cached`                 | with `--git`, compare BASE with the index, as `git diff --cached BASE` does |
@@ -63,18 +61,18 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--rerun FILE` | the comparison of an HTML report run again, as the report keeps it (every HTML report holds its run: what was compared, by absolute path, the options, the SHA-256 of the files read), with the files as they are now and no AI asked; the new report replaces it, the old one moved to `old/` beside it, its name starting with when it was written (`old/2026-12-07_17-52-44_prosediff.html`); `-o` to write it elsewhere. A page that is not such a report is refused. The Explorer item "prosediff re-run" runs it on an `.html` file |
 | `--error-window` | with `--rerun`, an error is shown in a window as well as on stderr (for a menu item, whose console closes) |
 | `--assess-file FILE` | another file sent to the AI as context, to draw on, not to assess (PDF, Word, OpenDocument, Markdown or text); repeat it for several |
-| `--assess-prompt TEXT` | a prompt in place of prosediff's own for the assessment (or the review of one file), or a text file holding it; keep its `## Verdict` section |
+| `--assess-prompt TEXT` | a prompt in place of prosediff's own for the assessment, or a text file holding it; keep its `## Verdict` section |
 | `--assess-writing-prompt TEXT` | the same for `--assess-ai-writing` |
 | `--assess-citations-prompt TEXT` | the same for `--assess-citations` |
 | `--assess-author NAME` | who the AI's comments and fixes in the Word and OpenDocument documents are by (default: the AI and its model) |
-| `--assess-edits`, `--no-assess-edits` | let the AI edit the text: each fix a rewording of the passage, a tracked change in the documents and, reviewing one file, shown as a diff (default: on); off, it only marks the problems and says what to do |
+| `--assess-edits`, `--no-assess-edits` | let the AI edit the text: each fix a rewording of the passage, a tracked change in the documents (default: on); off, it only marks the problems and says what to do |
 | `--assess-annotate`, `--no-assess-annotate` | have the AI mark each problem in the text, with what is wrong and a proposed change (default: on) |
 | `--assess-documents`, `--no-assess-documents` | offer Word or OpenDocument files with the AI's comments and fixes for download (default: on; see [details](ai_assessment.md#the-ais-problems-in-word-and-libreoffice-documents)) |
 | `--assess-save-prompt`     | also include the exact prompt sent to the model in the report (off by default) |
-| `--assess-ai-writing`      | also ask whether the added text (with `--review`, the file) reads as AI-written (off by default); an indication, not proof |
-| `--assess-citations` | also check, apart, the citations the changes added (with `--review`, every citation of the file): whether the reference list holds each (in the document, or in a `--assess-file`), whether it fits what it is cited for as far as the AI knows the source, whether it looks mistaken or invented; each marked in the text (off by default). From what the AI knows of the sources, not their text |
-| `--assess-general`, `--no-assess-general` | the general assessment of the changes (with `--review`, of the file) (default: on); off, only the other checks asked for are made, and at least one must be |
-| `--assess-mark-ai-writing` | with `--assess-ai-writing`, that same assessment also marks each passage that reads as AI-written, shown with the problems and as comments in the documents: comparing, only text the changes added; with `--review`, any passage |
+| `--assess-ai-writing`      | also ask whether the added text reads as AI-written (off by default); an indication, not proof |
+| `--assess-citations` | also check, apart, the citations the changes added: whether the reference list holds each (in the document, or in a `--assess-file`), whether it fits what it is cited for as far as the AI knows the source, whether it looks mistaken or invented; each marked in the text (off by default). From what the AI knows of the sources, not their text |
+| `--assess-general`, `--no-assess-general` | the general assessment of the changes (default: on); off, only the other checks asked for are made, and at least one must be |
+| `--assess-mark-ai-writing` | with `--assess-ai-writing`, that same assessment also marks each passage that reads as AI-written, shown with the problems and as comments in the documents, only text the changes added |
 | `--assess-timeout SECONDS` | give up on the assessment after this long (default 900); the report is still written |
 | `--list-models AI`         | list the models an AI offers (`claude`, `codex`, `ollama`, or any provider any-llm reaches), default first, with the efforts each supports |
 | `--login-codex`            | log in to ChatGPT in the browser for `--assess codex` (once) |
@@ -102,8 +100,6 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
   --open`: the report, headed by Claude Code's assessment;
 - `prosediff --files draft_v1.docx draft_v2_returned.docx --assess
   ollama/qwen3`: the same by a local model, nothing leaving the computer;
-- `prosediff --review paper.docx --assess claude --open`: one paper reviewed
-  whole by Claude Code.
 
 ## With git's own commands
 

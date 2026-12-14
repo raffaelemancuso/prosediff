@@ -13,16 +13,13 @@ from types import SimpleNamespace
 
 import psutil
 import pytest
-from helpers import FIXED, NEW, assessment, pair, two_files, word_file
+from helpers import FIXED, assessment, pair, two_files
 
 from prosediff import gui, pipeline
 from prosediff.assess import (
     SYSTEM,
     SYSTEM_CITATIONS,
-    SYSTEM_CITATIONS_REVIEW,
-    SYSTEM_REVIEW,
     SYSTEM_WRITING,
-    SYSTEM_WRITING_REVIEW,
     Annotation,
     AssessError,
     Assessment,
@@ -112,11 +109,11 @@ def test_a_folder_in_no_repository_is_the_old_folder(tmp_path):
     assert s.repo == "kept" and remembered.new_folder == "remembered"
 
 
-def test_one_file_fills_in_the_one_file_tab(tmp_path):
+def test_one_file_is_refused(tmp_path):
     sent = tmp_path / "draft.docx"
     sent.write_bytes(b"x")
-    s, note = settings_from_args([str(sent)], Settings(mode="git", output="elsewhere.html"))
-    assert note == "" and s.mode == "review" and s.single == str(sent) and s.output == ""
+    s, note = settings_from_args([str(sent)], Settings(mode="git"))
+    assert "Not a folder or a JSON file" in note and s.mode == "git"
 
 
 def test_a_json_file_fills_in_the_rebuild_tab(tmp_path):
@@ -684,20 +681,6 @@ def test_mode_switch(screen):
     assert app.collect().mode == "folders"
 
 
-def test_review_to_files_carries_the_file(screen):
-    """From One file to Files, the file reviewed becomes the old version;
-    not when it is already the new one."""
-    app = App(screen, Settings(mode="review", single="draft.docx", old="before.docx"))
-    app.set("mode", "files")
-    assert app.values["old"] == "draft.docx"
-    app = App(screen, Settings(mode="review", single="draft.docx", old="a.docx", new="draft.docx"))
-    app.set("mode", "files")
-    assert app.values["old"] == "a.docx"
-    app = App(screen, Settings(mode="folders", single="draft.docx"))
-    app.set("mode", "files")
-    assert app.values["old"] == ""
-
-
 def test_comments_choice(screen, tmp_path):
     """One choice for the comments; comments without text are a choice of
     markers only."""
@@ -846,20 +829,6 @@ def test_settings_no_longer_offered_give_way(tmp_path):
         MovedPassageSettings.from_choices({"partial_share": 3})
 
 
-def test_a_review_has_no_preview(tmp_path, monkeypatch):
-    """A file reviewed alone goes to the AI without a preview asked first."""
-    old, _ = two_files(tmp_path, "One.\n", "Two.\n")
-    asked = []
-    monkeypatch.setattr(
-        pipeline,
-        "assess_comparison",
-        lambda c, request, **kw: asked.append(request) or Assessment("claude"),
-    )
-    s = Settings(mode="review", single=str(old), assess="claude", open_page=False)
-    execute(run_of(s), approve=lambda path: pytest.fail("a preview was asked"))
-    assert len(asked) == 1
-
-
 def test_documents_to_download(tmp_path, monkeypatch, screen):
     """The documents made of the AI's problems go in the report unless
     switched off; the switch is greyed out while the problems are not
@@ -913,60 +882,13 @@ def test_ai_written_passages_marked(tmp_path, monkeypatch, screen):
     assert not off(app, "assess_mark_ai_writing")
 
 
-def test_one_file_reviewed(screen, tmp_path, monkeypatch):
-    """The "One file" tab: one file, reviewed by the AI chosen, into an
-    HTML report next to it; the options of a comparison greyed out, the
-    other formats too; no AI, no review."""
-    path = word_file(tmp_path / "paper.docx", NEW)
-    asked = []
-
-    def assessed(c, request, **kw):
-        asked.append((c, request))
-        return Assessment("claude", "## Verdict\n**Good**.", annotations=[FIXED], kind="review")
-
-    monkeypatch.setattr(pipeline, "assess_comparison", assessed)
-    s = Settings(mode="review", single=str(path), assess="claude", assess_preview=False)
-    stages = []
-    done = execute(run_of(s), stages.append)
-    out, c, a = done.path, done.comparison, done.assessment
-    assert out == tmp_path / "paper_review.html" and c.single and a.verdict == "good"
-    assert stages == [
-        "Reading the file…",
-        "Asking claude to review the file…",
-        "Writing the report…",
-    ]
-    assert out.read_text(encoding="utf-8").count('class="ai-document"') == 1
-    with pytest.raises(ValueError, match="choose an AI"):
-        execute(run_of(replace(s, assess="")))
-    with pytest.raises(ValueError, match="choose the file"):
-        execute(run_of(replace(s, single="")))
-    app = App(screen, Settings(mode="files", output_format="wdiff"))
+def test_a_negative_number_of_context_lines_refused(screen):
+    """As the command line refuses it."""
+    app = App(screen, Settings(mode="files"))
     app.settle()
-    app.set("mode", "review")
-    assert not gone(app, "side:review")
-    assert app.values["output_format"] == "html" and app.view()["text"]["run"] == "Review"
-    assert all(off(app, f"output_format:{f}") for f in ("diff", "docx", "odt"))
-    comparing_only = [*(f"split:{s}" for s in gui.SPLITS), "ignore_whitespace"]
-    assert all(off(app, w) for w in comparing_only)
-    app.set("single", str(path))
-    assert app.values["output"] == str(tmp_path / "paper_review.html")
-    app.set("assess_ai", "claude")
-    app.settle()
-    assert all(off(app, w) for w in gui.CHANGES_ONLY)
-    assert not off(app, "assess_documents")
-    got = app.collect()
-    assert got.mode == "review" and got.single == str(path)
-    app.set("assess_ai", gui.NO_ASSESSMENT)
-    app.run()
-    assert app.job is None and "Choose an AI" in screen.shown[-1]
-    # a negative number of context lines refused, as the command line does
     app.set("context_lines", "-3")
     app.run()
     assert app.job is None and "Context lines must be 0 or more" in screen.shown[-1]
-    app.set("context_lines", "auto")
-    app.set("mode", "files")
-    assert app.view()["text"]["run"] == "Compare"
-    assert not any(off(app, w) for w in comparing_only)
 
 
 def test_the_window_has_the_options_of_the_command_line(screen, tmp_path):
@@ -1083,11 +1005,9 @@ def test_the_instructions_written_in_a_box_of_their_own(screen):
 
 
 def test_prosediffs_prompts_edited_in_their_boxes(screen):
-    """The boxes show prosediff's prompts for the tab: three for two
-    versions (the assessment, AI writing, the citations), three for a file
-    reviewed (its review, AI writing, its citations). An edited prompt is
-    kept; one left as prosediff's, or restored, is kept as "", to follow
-    prosediff's."""
+    """The boxes show prosediff's prompts: the assessment, AI writing and
+    the citations. An edited prompt is kept; one left as prosediff's, or
+    restored, is kept as "", to follow prosediff's."""
     app = App(screen, Settings(mode="files", assess_writing_prompt="Spot the AI."))
     value, writing, citations, mine = app.instructions()
     assert citations["default"] == SYSTEM_CITATIONS
@@ -1104,16 +1024,6 @@ def test_prosediffs_prompts_edited_in_their_boxes(screen):
     assert app.values["assess_writing_prompt"] == ""
     s = app.collect()
     assert (s.assess_prompt, s.assess_writing_prompt) == ("Be harsh. " + SYSTEM, "")
-
-    app.set("mode", "review")
-    review, writing, citations, mine = app.instructions()
-    assert citations["default"] == SYSTEM_CITATIONS_REVIEW
-    assert review["text"] == SYSTEM_REVIEW and writing["text"] == SYSTEM_WRITING_REVIEW
-    app.set_instructions(
-        {review["field"]: "Review it.", writing["field"]: writing["text"], mine["field"]: ""}
-    )
-    assert app.values["assess_review_prompt"] == "Review it."
-    assert app.values["assess_prompt"] == "Be harsh. " + SYSTEM
 
 
 def test_instructions_from_a_file_shown_read_only(screen, tmp_path):
@@ -1133,37 +1043,25 @@ def test_instructions_from_a_file_shown_read_only(screen, tmp_path):
     assert app.values["assess_instructions"] == str(tmp_path / "other.txt")
 
 
-def test_the_one_file_tab(screen):
-    """Reviewing one file: the card and the window name a file, not
-    versions; the options of a comparison are left out, not greyed out
-    (Compare by, Ignore whitespace, what the AI reads, the preview, the
-    output format); Comments offers markers or none, its tooltip saying
-    what the AI is sent, text given up for markers. All back with two
-    versions."""
-    app = App(screen, Settings(mode="files", comments="text"))
+def test_the_rebuild_tab_leaves_out_the_comparison(screen):
+    """Rebuilding a report: the card names a saved report, not versions; the
+    options of a comparison and the AI are left out, not greyed out. All
+    back with two versions."""
+    app = App(screen, Settings(mode="files"))
     view = app.view()
     assert view["text"]["source"] == "Versions"
-    assert not any(w in view["hidden"] for w in gui.REVIEW_HIDDEN)
-    assert "assess_preview" not in view["hidden"]
-    assert "text" in view["lists"]["comments"]
+    assert not any(w in view["hidden"] for w in gui.REBUILD_HIDDEN)
 
-    app.set("mode", "review")
+    app.set("mode", "rebuild")
     view = app.view()
-    assert view["text"]["source"] == "File"
-    assert view["text"]["title"] == "prosediff: review one file"
-    assert all(w in view["hidden"] for w in gui.REVIEW_HIDDEN)
-    assert "assess_preview" in view["hidden"]
-    assert app.values["comments"] == "markers"
-    assert "text" not in view["lists"]["comments"]
-    assert view["text"]["comments_tip"] == gui.REVIEW_COMMENTS_TIP
+    assert view["text"]["source"] == "Saved report"
+    assert view["text"]["title"] == "prosediff: rebuild a report"
+    assert all(w in view["hidden"] for w in gui.REBUILD_HIDDEN)
 
     app.set("mode", "files")
     view = app.view()
     assert view["text"]["source"] == "Versions"
-    assert not any(w in view["hidden"] for w in gui.REVIEW_HIDDEN)
-    assert "assess_preview" not in view["hidden"]
-    assert app.values["comments"] == "text"
-    assert view["text"]["comments_tip"] == gui.COMMENTS_TIP
+    assert not any(w in view["hidden"] for w in gui.REBUILD_HIDDEN)
 
 
 def test_the_window_greys_out_the_files_while_not_sending_them(screen):
@@ -1310,8 +1208,8 @@ def test_the_choices_made_in_the_last_report_are_kept_in_the_project(screen, tmp
 
 
 def test_the_files_analysed_are_not_context_files(screen, tmp_path):
-    """A file analysed (one of the two compared, the one reviewed, one in a
-    folder compared or in the repository) is not taken as a context file:
+    """A file analysed (one of the two compared, one in a folder compared or
+    in the repository) is not taken as a context file:
     refused when added, said why, the others added; and a run with one
     stops before anything is read."""
     from prosediff.assess import AssessRequest
@@ -1326,8 +1224,8 @@ def test_the_files_analysed_are_not_context_files(screen, tmp_path):
     app.pick_files()
     assert app.files_chosen() == [str(guide)] and app.values["assess_send_files"] is True
     assert screen.shown == ["b.md: analysed, so not sent to the AI as a context file too."]
-    # by tab: the file reviewed, a folder's files, the repository's
-    assert analysed("review", str(old))(old) and not analysed("review", str(old))(new)
+    # by tab: the two files, a folder's files, the repository's
+    assert analysed("files", str(old), str(new))(old) and not analysed("files", str(old), "")(new)
     assert analysed("folders", str(tmp_path), "")(tmp_path / "sub" / "x.md")
     assert analysed("git", str(tmp_path), "HEAD~2")(guide)
     assert not analysed("git", str(tmp_path / "repo"), "HEAD")(guide)
@@ -1370,12 +1268,11 @@ def test_the_open_screen_page_has_every_field(screen):
     app = App(screen, Settings(mode="files"))
     # the context files and prosediff's prompts: in their dialogs, not fields
     in_dialogs = {"assess_files", "assess_prompt", "assess_writing_prompt"}
-    in_dialogs |= {"assess_review_prompt", "assess_review_writing_prompt"}
-    in_dialogs |= {"assess_citations_prompt", "assess_review_citations_prompt"}
+    in_dialogs |= {"assess_citations_prompt"}
     for name in set(app.values) - in_dialogs:
         assert f'data-field="{name}"' in page, name
     view = app.view()
-    for key in {*gui.AI_SWITCHES, *gui.REVIEW_HIDDEN, "edit_files", "card:ai", "card:compared"}:
+    for key in {*gui.AI_SWITCHES, *gui.REBUILD_HIDDEN, "edit_files", "card:ai", "card:compared"}:
         assert f'data-id="{key}"' in page or f'data-field="{key}"' in page, key
     for key in view["disabled"] + view["hidden"]:
         name, _, value = key.partition(":")

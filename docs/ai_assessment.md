@@ -31,8 +31,7 @@ made at once (in the window, **Checks**):
   (in the document, or in a file sent with `--assess-file`, such as a
   separate bibliography), whether it fits what it is cited for as far as the
   AI knows the source, and whether it looks mistaken or invented: *None*,
-  *Sound*, *Doubtful* or *Problems*. Reviewing one file, every citation is
-  checked, those with a problem marked. The AI judges from what it knows of
+  *Sound*, *Doubtful* or *Problems*. The AI judges from what it knows of
   the sources, not from their text: check each against the source itself.
 
 The report has one chip for them all, each check's verdict on it, opening one
@@ -125,7 +124,7 @@ effort starred, as the window does. Three more settings:
   one is refused, with a message), a Word or OpenDocument file as
   Markdown with its tracked changes accepted, anything else as text; in
   all, up to 200,000 characters, the rest cut. A file analysed (one of
-  the two compared, the one reviewed, or one in a folder or repository
+  the two compared, or one in a folder or repository
   compared) is refused as a context file: the run stops before anything
   is read.
 
@@ -167,44 +166,8 @@ computer. The HTML report needs no network to read. `--assess-save-prompt`
 end of the report. A long revision is cut at about 100,000 tokens.
 
 In the window, "Preview before sending" (on by default) first opens the
-report without the assessment, then asks whether to send the changes. A
-file reviewed alone has no preview.
+report without the assessment, then asks whether to send the changes.
 
 Check the assessment against the text. A local model needs a few billion
 parameters to assess a long diff, and is fast only if it fits the graphics
 card's memory.
-
-## Reviewing one file
-
-`--review FILE --assess AI` (in the window, the **One file** tab) skips
-the comparison: the AI reads the file whole, comments included. It gives a
-verdict (*Good*, *Fair* or *Poor*), a summary, the strengths and the
-problems, marked in the text with `--assess-annotate`. A Word or
-OpenDocument file also comes back as **the document with the AI's fixes,
-tracked**, as above; Markdown and text files have no document to
-download. `--split` is paragraph, the output is HTML, `--assess-context`
-does not apply, and `--comments` is `markers` (the AI is sent the file's
-comments) or `none` (it is not). `--assess-ai-writing` asks whether the
-file reads as AI-written; with no earlier version to weigh it against, the
-AI can only compare its parts with each other, so this verdict is weaker
-still than for changes. With `--assess-mark-ai-writing` (in the window,
-**Mark AI-written passages**) the same assessment also marks the passages
-that read so, any in the file (comparing two versions, only text the
-changes added): each is shown with the problems, its card saying "AI
-writing", and is a comment in the documents to download.
-`--assess-citations` checks every citation of the file.
-
-**The review's report is a diff of the file and its fixed version.** When
-the AI proposes fixes, prosediff applies each one whose passage it finds
-within a paragraph to a copy of the file's text, and the HTML report
-compares the file (**Original**, left) with that copy (**With AI fixes**,
-right), as two versions are compared: the passages fixed struck out on the
-left, the fixes added on the right. A problem the AI fixed is marked on
-the original's side, one with no fix on the fixed side. The file's own
-comments are not shown in this report (the AI is still sent them): only
-the problems the AI marked. The documents to
-download are still made of the file itself, the fixes as tracked changes.
-When no fix applies, or text edits are not allowed
-(`--no-assess-edits`, the window's **Allow text edits** off: the AI then
-only marks the problems and says what to do), the report shows the file
-alone.

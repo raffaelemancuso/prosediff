@@ -60,19 +60,18 @@ def test_a_file_without_text_is_refused(tmp_path):
         reference_text(tmp_path / "missing.pdf")
 
 
-def test_the_files_sent_with_the_changes_and_with_a_review(tmp_path):
+def test_the_files_sent_with_the_changes(tmp_path):
     """The other files reach the model in the message, each a <reference>
-    named by its file, before the instructions, in an assessment and in a
-    review alike; one that cannot be read is the assessment's error."""
+    named by its file, before the instructions; one that cannot be read is
+    the assessment's error."""
     notes = tmp_path / "guide.md"
     notes.write_text("Abstracts of 150 words at most.\n", encoding="utf-8")
     request = AssessRequest("claude", instructions="Be brief.", files=(str(notes),))
-    for kind, diff, document in (("value", "[-a-]{+b+}", ""), ("review", "", "b")):
-        runner = fake(ANSWER)
-        assess(diff, "x", request, document=document, runner=runner, kind=kind)
-        prompt = runner.asked[0][2]
-        block = '<reference name="guide.md">\nAbstracts of 150 words at most.\n</reference>'
-        assert block in prompt and prompt.index(block) < prompt.index("<instructions>")
+    runner = fake(ANSWER)
+    assess("[-a-]{+b+}", "x", request, runner=runner)
+    prompt = runner.asked[0][2]
+    block = '<reference name="guide.md">\nAbstracts of 150 words at most.\n</reference>'
+    assert block in prompt and prompt.index(block) < prompt.index("<instructions>")
     missing = AssessRequest("claude", files=(str(tmp_path / "gone.pdf"),))
     made = assess("[-a-]{+b+}", "x", missing, runner=fake(ANSWER))
     assert "gone.pdf" in made.error

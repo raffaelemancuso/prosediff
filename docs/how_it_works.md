@@ -71,8 +71,7 @@ window's **Skip resolved comments**): when a Word or OpenDocument file is
 read, each comment marked resolved, and each reply to one, is dropped
 before anything else sees it. A skipped comment is therefore never shown
 in the HTML report (neither as a marker nor as a card in the margin),
-never written into the diffs, and never sent to the AI, whether two
-versions are compared or one file is reviewed. Word records the mark in
+never written into the diffs, and never sent to the AI. Word records the mark in
 the `word/commentsExtended.xml` part (`w15:done` on the comment's
 `w15:commentEx`, a reply linked by `w15:paraIdParent`, as [MS-DOCX]
 specifies); LibreOffice in its ODF extension, `loext:resolved` and

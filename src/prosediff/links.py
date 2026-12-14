@@ -77,8 +77,7 @@ class Links:
     def path(self, f: FileDiff, side: str) -> Path | None:
         """The file on disk a side ("left", "right") of f is, absolute; None
         when it is not on disk. In a git repository it is the working tree's
-        file, whichever version the side is; a file reviewed with the AI's
-        fixes is the file itself."""
+        file, whichever version the side is."""
         c = self.c
         name = f.old_path if side == "left" else f.new_path
         if name is None:
@@ -86,7 +85,7 @@ class Links:
         if c.location:
             path = Path(c.location) / name
         else:
-            root = Path((c.base if side == "left" or c.reviewed else c.target).hexsha)
+            root = Path((c.base if side == "left" else c.target).hexsha)
             path = root if root.is_file() else root / name
         return path if path.is_file() else None
 
@@ -105,7 +104,7 @@ class Links:
 
     def _link(self, f: FileDiff, path: Path, side: str, h: Heading | None = None) -> Link | None:
         # an old version beside a new one is a backup, not to edit by mistake
-        readonly = side == "left" and not (self.c.location or self.c.reviewed)
+        readonly = side == "left" and not self.c.location
         suffix = suffix_of(path.name)
         if suffix in OPENED_SUFFIXES:
             at = h if suffix in WORD_SUFFIXES else None

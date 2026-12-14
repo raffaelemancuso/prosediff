@@ -1,8 +1,7 @@
 """What a run of prosediff does, asked for by the command line
 (prosediff.cli) or the window (prosediff.gui) alike: compare two versions,
-or read one file alone; have an AI assess the changes, or review the file,
-and, apart, say whether the new text reads as written by an AI; write the
-output. Each front end turns its own input into a Run, and reports the
+have an AI assess the changes and, apart, say whether the new text reads as written by an AI;
+write the output. Each front end turns its own input into a Run, and reports the
 Result, and the errors, its own way."""
 
 import contextlib
@@ -16,13 +15,10 @@ from pathlib import Path
 from prosediff.assess import Assessment, AssessRequest
 from prosediff.diff import (
     AUTO_ENCODING,
-    CONTEXT,
     Comparison,
     Options,
     compare,
     compare_paths,
-    review_diff,
-    review_file,
 )
 from prosediff.history import estimate, record, usually
 from prosediff.language import DEFAULT
@@ -44,13 +40,13 @@ class Run:
     for the working tree; cached: the index instead; untracked: new files
     too), "files" or "folders" (old and new; include: the folders' files;
     common_only: only those in both),
-    or "review" (old: the file request's AI reviews alone). paths limit what
+    paths limit what
     is compared. The output goes to output, as fmt (one of render.FORMATS),
     the prose compared as split says. request: the AI that assesses (None:
     none), and its checks, each a call of its own, asked together: general,
-    its assessment of the changes (or review of the file); ai_writing,
+    its assessment of the changes; ai_writing,
     whether the new text reads as written by an AI; citations, a check of
-    the citations the changes added (every citation, of a file reviewed);
+    the citations the changes added;
     documents: the AI's Word or OpenDocument documents put in the HTML
     report.
     """
@@ -119,28 +115,25 @@ def files_of(src: object) -> tuple[str, ...]:
     return tuple(f.strip() for f in files if f.strip())
 
 
-def options_of(src: object, comparing: bool = True, **more) -> Options:
+def options_of(src: object, **more) -> Options:
     """The Options src's fields say, the command line's arguments and the
-    window's settings naming them alike: those that read the files and,
-    comparing, those of a comparison named the same; more, the others (the
+    window's settings naming them alike: those that read the files and
+    those of a comparison named the same; more, the others (the
     context, the moved lines and passages), each front end's own way. A
     field left empty takes its default."""
-    options = {
-        "md_filter": src.md_filter or None,
-        "comments": src.comments or "markers",
-        "empty_comments": src.empty_comments,
-        "skip_resolved": src.skip_resolved,
-        "docx_changes": src.docx_changes,
-        "language": src.language or DEFAULT,
-        "encoding": src.encoding or AUTO_ENCODING,
-    }
-    if comparing:
-        options |= {
-            "ignore_whitespace": src.ignore_whitespace,
-            "max_hidden": src.max_hidden,
-            "move_passages": src.move_passages,
-        }
-    return Options(**options, **more)
+    return Options(
+        md_filter=src.md_filter or None,
+        comments=src.comments or "markers",
+        empty_comments=src.empty_comments,
+        skip_resolved=src.skip_resolved,
+        docx_changes=src.docx_changes,
+        language=src.language or DEFAULT,
+        encoding=src.encoding or AUTO_ENCODING,
+        ignore_whitespace=src.ignore_whitespace,
+        max_hidden=src.max_hidden,
+        move_passages=src.move_passages,
+        **more,
+    )
 
 
 @dataclass
@@ -160,8 +153,8 @@ class Result:
 
 
 def analysed(mode: str, old: str, new: str = "") -> Callable[[str | Path], bool]:
-    """Whether a file is one of those analysed: the file reviewed or one of
-    the two compared ("files", "review"), or a file inside either folder
+    """Whether a file is one of those analysed: one of
+    the two compared ("files"), or a file inside either folder
     ("folders") or inside the repository ("git"). A context file may not be
     one: the AI would be sent it twice, as what to assess and as what to
     draw on."""
@@ -170,7 +163,7 @@ def analysed(mode: str, old: str, new: str = "") -> Callable[[str | Path], bool]
 
     def within(path: str | Path) -> bool:
         p = Path(path).resolve()
-        if mode in ("files", "review"):
+        if mode == "files":
             return p in sides
         return any(p == s or s in p.parents for s in sides)
 
@@ -192,29 +185,6 @@ def check_context(run: Run) -> None:
         )
 
 
-def fixes_shown(run: Run, assessment: Assessment) -> tuple[Comparison, Assessment] | None:
-    """A review's report as a diff of the file and the file as the AI's
-    fixes leave it (review_diff), and the assessment to show with it: the
-    problems fixed marked on the file's side, the others on the fixed one's.
-    None when no fix applies."""
-    from prosediff.aidocs import with_fixes
-
-    fixed: set[int] = set()
-
-    def edit(lines: list[str]) -> list[str]:
-        out, done = with_fixes(lines, assessment.annotations)
-        fixed.update(done)
-        return out
-
-    comparison = review_diff(run.old, edit, run.options)
-    if not fixed:
-        return None
-    marked = [
-        replace(n, side="old") if k in fixed else n for k, n in enumerate(assessment.annotations)
-    ]
-    return comparison, replace(assessment, annotations=marked)
-
-
 # How long the other checks wait for the AI to read the first one's
 # request, to find what they share in its cache; an AI that does not say
 # when it has (Codex) makes them wait this long, or until the first is done.
@@ -234,11 +204,9 @@ def execute(
     3,481 tokens written") and what happened since it last told it (the
     lines of a progress log, Live.news). With approve, an HTML report with an AI to
     assess the changes is first written without the assessment, and
-    approve, given its path, says whether the text goes to the AI; a file
-    reviewed alone has no preview. The AI's answers are kept beside the HTML
-    report (prosediff.saved); saved, answers kept so before, are used in
-    place of asking the AI again."""
-    reviewing = run.mode == "review"
+    approve, given its path, says whether the text goes to the AI. The AI's
+    answers are kept beside the HTML report (prosediff.saved); saved, answers kept
+    so before, are used in place of asking the AI again."""
     if saved is None:
         check_context(run)
     # the fingerprints of the files read, kept with the AI's answers, taken
@@ -248,44 +216,38 @@ def execute(
         from prosediff.saved import fingerprints
 
         inputs = fingerprints(run)
-    if reviewing:
-        progress("Reading the file…")
-        comparison, sentences, split = review_file(run.old, run.options), None, "paragraph"
-    else:
 
-        def compared(options: Options) -> Comparison:
-            if run.split != "both":
-                progress("Comparing…")
-            else:
-                unit = "sentence" if options.by_sentence else "paragraph"
-                progress(f"Comparing {unit} by {unit}…")
-            if run.mode == "git":
-                return compare(
-                    run.old,
-                    run.new,
-                    run.target,
-                    options,
-                    paths=run.paths,
-                    cached=run.cached,
-                    untracked=run.untracked,
-                    progress=progress,
-                )
-            return compare_paths(
+    def compared(options: Options) -> Comparison:
+        if run.split != "both":
+            progress("Comparing…")
+        else:
+            unit = "sentence" if options.by_sentence else "paragraph"
+            progress(f"Comparing {unit} by {unit}…")
+        if run.mode == "git":
+            return compare(
                 run.old,
                 run.new,
+                run.target,
                 options,
                 paths=run.paths,
-                include=run.include,
-                common_only=run.common_only,
+                cached=run.cached,
+                untracked=run.untracked,
                 progress=progress,
             )
-
-        # paragraph by paragraph, sentence by sentence, or both (the paragraphs first)
-        comparison = compared(replace(run.options, by_sentence=run.split == "sentence"))
-        sentences = (
-            compared(replace(run.options, by_sentence=True)) if run.split == "both" else None
+        return compare_paths(
+            run.old,
+            run.new,
+            options,
+            paths=run.paths,
+            include=run.include,
+            common_only=run.common_only,
+            progress=progress,
         )
-        split = run.split
+
+    # paragraph by paragraph, sentence by sentence, or both (the paragraphs first)
+    comparison = compared(replace(run.options, by_sentence=run.split == "sentence"))
+    sentences = compared(replace(run.options, by_sentence=True)) if run.split == "both" else None
+    split = run.split
     kept_run = None
     if run.fmt == "html":
         from prosediff.saved import run_record  # it reads Run from here
@@ -297,7 +259,7 @@ def execute(
         fmt=run.fmt,
         paths=run.paths,
         align=run.align,
-        context=CONTEXT if reviewing else run.options.context,
+        context=run.options.context,
         sentences=sentences,
         split=split,
         documents=run.documents,
@@ -306,7 +268,7 @@ def execute(
     write = partial(writer, comparison)
     # no other format has a place for the assessment
     ask = run.request is not None and run.fmt == "html" and saved is None
-    if ask and approve is not None and not reviewing:
+    if ask and approve is not None:
         progress("Writing the preview…")
         write()
         if not approve(run.output):
@@ -319,18 +281,11 @@ def execute(
         )
         kinds = {"assessment": "value", "writing": "writing", "citations": "citations"}
         whats = {
-            "assessment": "to review the file" if reviewing else "to assess the changes",
-            "writing": "to say whether the "
-            + ("file" if reviewing else "new text")
-            + " reads as written by an AI",
-            "citations": "to check the " + ("file's citations" if reviewing else "new citations"),
+            "assessment": "to assess the changes",
+            "writing": "to say whether the new text reads as written by an AI",
+            "citations": "to check the new citations",
         }
-        spans = [
-            estimate(
-                ai, run.request.effort, "review" if reviewing and c == "assessment" else kinds[c]
-            )
-            for c in run.checks
-        ]
+        spans = [estimate(ai, run.request.effort, kinds[c]) for c in run.checks]
         known = [s for s in spans if s is not None]
         # the checks run together: as long as the longest
         span = usually((max(s[0] for s in known), max(s[1] for s in known))) if known else ""
@@ -369,16 +324,6 @@ def execute(
         assessment, writing, citations = (
             made.get(c) for c in ("assessment", "writing", "citations")
         )
-    assessment_shown = assessment
-    if (
-        reviewing
-        and assessment is not None
-        and assessment.annotations
-        and (shown := fixes_shown(run, assessment))
-    ):
-        # the documents to download made of the file and the assessment as they are
-        write = partial(writer, shown[0], documents_of=(comparison, assessment))
-        assessment_shown = shown[1]
     progress(
         "Writing the report…"
         if run.fmt == "html"
@@ -387,7 +332,7 @@ def execute(
         else "Writing the diff…"
     )
     try:
-        path = write(assessment=assessment_shown, writing=writing, citations=citations)
+        path = write(assessment=assessment, writing=writing, citations=citations)
     except ValueError as e:  # a .docx or .odt of anything but two such documents
         raise OutputError(str(e)) from e
     kept = None

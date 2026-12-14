@@ -16,9 +16,7 @@ from prosediff.assess import (
     MAX_DIFF_CHARS,
     SHARED,
     SYSTEM,
-    SYSTEM_REVIEW,
     SYSTEM_WRITING,
-    SYSTEM_WRITING_REVIEW,
     Annotation,
     AssessError,
     Assessment,
@@ -31,7 +29,6 @@ from prosediff.assess import (
     split_annotations,
 )
 from prosediff.cli import main
-from prosediff.diff import review_file
 from prosediff.render import assess_comparison, new_version
 
 
@@ -152,43 +149,17 @@ def test_prompts_in_place_of_prosediffs(tmp_path):
     own.write_text("Judge the changes harshly.\n", encoding="utf-8")
     request = AssessRequest("claude", system=str(own), writing_system="Spot the AI.")
     sent = {}
-    for kind in ("value", "review", "writing"):
+    for kind in ("value", "writing"):
         runner = fake()
         assess("[-a-]{+b+}", "x", request, document="b", runner=runner, kind=kind)
         sent[kind] = task_of(runner.asked[0][2])
     assert sent["value"].startswith("Judge the changes harshly.")
     assert sent["value"].endswith(ANNOTATE.strip())
-    assert sent["review"].startswith("Judge the changes harshly.")
     assert sent["writing"] == "Spot the AI."
-    for kind, default in (
-        ("value", SYSTEM),
-        ("review", SYSTEM_REVIEW),
-        ("writing", SYSTEM_WRITING),
-    ):
+    for kind, default in (("value", SYSTEM), ("writing", SYSTEM_WRITING)):
         runner = fake()
         assess("[-a-]{+b+}", "x", AssessRequest("claude"), document="b", runner=runner, kind=kind)
         assert task_of(runner.asked[0][2]).startswith(default)
-
-
-def test_ai_writing_of_one_file_alone(tmp_path, monkeypatch):
-    """One file reviewed alone can be asked whether it reads as written by
-    an AI: the file sent whole, prosediff's prompt for it (or one's own),
-    no problem marked; its verdict read as the comparison's."""
-    path = tmp_path / "paper.md"
-    path.write_text("We delve into the pivotal landscape.\n", encoding="utf-8")
-    comparison = review_file(path)
-    answer = "## Verdict\n**Possibly**: stock wording.\n"
-    runner = fake(answer)
-    monkeypatch.setattr(assess_module, "run_backend", runner)
-    made = assess_comparison(comparison, AssessRequest("claude"), kind="writing")
-    (_, system, prompt, *_) = runner.asked[0]
-    assert system == SHARED and task_of(prompt) == SYSTEM_WRITING_REVIEW
-    assert "<document>\nWe delve into the pivotal landscape.\n</document>" in prompt
-    assert (made.kind, made.verdict, made.annotations) == ("writing", "possibly", [])
-    runner = fake(answer)
-    own = AssessRequest("claude", writing_system="Spot the AI.")
-    assess("", "x", own, document="text", runner=runner, kind="writing", single=True)
-    assert task_of(runner.asked[0][2]) == "Spot the AI."
 
 
 def test_the_new_version_of_every_file(tmp_path):
@@ -456,11 +427,10 @@ def test_the_ai_is_asked_apart_whether_the_new_text_reads_as_ai_written(tmp_path
 
 def test_the_ai_written_passages_marked_in_the_same_assessment(tmp_path, monkeypatch):
     """Asked to, the AI-writing assessment also marks the passages that read
-    as written by an AI, in the same answer: comparing, those of the new
-    text, any passage of a file reviewed alone; each on the new side, no
-    fix, its check named. Shown after the problems in the report and the
+    as written by an AI, in the same answer: those of the new text; each
+    on the new side, no fix, its check named. Shown after the problems in the report and the
     documents alike (with_checks); not without the question asked."""
-    from prosediff.assess import ANNOTATE_WRITING, ANNOTATE_WRITING_REVIEW, with_checks
+    from prosediff.assess import ANNOTATE_WRITING, with_checks
     from prosediff.pipeline import request_of
 
     marks = (
@@ -479,9 +449,6 @@ def test_the_ai_written_passages_marked_in_the_same_assessment(tmp_path, monkeyp
         )
     ]
     assert "```" not in writing.markdown
-    review = review_file(new)
-    assess_comparison(review, AssessRequest("claude", mark_writing=True), kind="writing")
-    assert task_of(runner.asked[-1][2]) == (SYSTEM_WRITING_REVIEW + ANNOTATE_WRITING_REVIEW).strip()
     # with the problems, after them
     a = Assessment("claude", ANSWER, annotations=[Annotation("new", "One", "line.", "Vague.")])
     shown = with_checks(a, writing)
@@ -509,15 +476,10 @@ def test_the_ai_written_passages_marked_in_the_same_assessment(tmp_path, monkeyp
 
 def test_the_new_citations_checked_apart(tmp_path, monkeypatch):
     """The check of the citations: its own prompt, the new citations of the
-    changes (every citation of a file reviewed alone), each marked with what
+    changes, each marked with what
     was found and what to do, named as the citations' check; its verdict
     none, sound, doubtful or problems."""
-    from prosediff.assess import (
-        ANNOTATE_CITATIONS,
-        ANNOTATE_CITATIONS_REVIEW,
-        SYSTEM_CITATIONS,
-        SYSTEM_CITATIONS_REVIEW,
-    )
+    from prosediff.assess import ANNOTATE_CITATIONS, SYSTEM_CITATIONS
 
     answer = (
         "## Verdict\n**Doubtful**: one is not in the list.\n\n## New citations\n- x\n\n"
@@ -546,12 +508,6 @@ def test_the_new_citations_checked_apart(tmp_path, monkeypatch):
     own = AssessRequest("claude", citations_system="Check the references.")
     assess_comparison(c, own, kind="citations")
     assert task_of(runner.asked[-1][2]) == ("Check the references." + ANNOTATE_CITATIONS).strip()
-    assess_comparison(review_file(new), AssessRequest("claude"), kind="citations")
-    assert (
-        task_of(runner.asked[-1][2])
-        == (SYSTEM_CITATIONS_REVIEW + ANNOTATE_CITATIONS_REVIEW).strip()
-    )
-    assert "## Citations with a problem" in SYSTEM_CITATIONS_REVIEW
 
 
 def test_the_checks_asked_together_and_shown_in_one_drawer(tmp_path, monkeypatch):

@@ -9,9 +9,8 @@ rule between them, with no toolkit of its own.
 
 What is compared is chosen with a segmented button: a git repository (base
 and target picked among its latest commits, the working tree and the index,
-or typed as any ref), two files, or two folders; or one file alone, for an
-AI to review, nothing compared; or a report made again from the AI's
-answers saved beside it. The options that change what the comparison finds
+or typed as any ref), two files, or two folders; or a report made again
+from the AI's answers saved beside it. The options that change what the comparison finds
 sit in one card, each explained by a tooltip; how the report shows it, with
 the settings few change, under Advanced settings; the output (an HTML
 report, a unified or word diff, or tracked changes) in a card of its own.
@@ -153,7 +152,6 @@ class Settings:
     new: str = ""
     old_folder: str = ""  # the two folders
     new_folder: str = ""
-    single: str = ""  # the one file an AI reviews alone (the tab "review")
     # the AI's answers kept beside a report, to make it again (the tab "rebuild")
     rebuild_file: str = ""
     # the files of two folders compared: glob patterns separated by "|"
@@ -215,15 +213,11 @@ class Settings:
     assess_send_files: bool = False
     assess_files: str = ""
     # the prompts in place of prosediff's own (text, or a file; "":
-    # prosediff's): for two versions compared, for one file reviewed, for
-    # whether the new text reads as written by an AI, and for the check of
-    # the citations, each of two versions and of one file
+    # prosediff's): for the assessment of two versions, for whether the new
+    # text reads as written by an AI, and for the check of the citations
     assess_prompt: str = ""
-    assess_review_prompt: str = ""
     assess_writing_prompt: str = ""
-    assess_review_writing_prompt: str = ""
     assess_citations_prompt: str = ""
-    assess_review_citations_prompt: str = ""
     # who the AI's comments in the documents are by; "": the AI and its model
     assess_author: str = ""
     assess_save_prompt: bool = False
@@ -251,15 +245,14 @@ class Settings:
 
 
 READY = "Choose what to compare, then Compare."
-REVIEW_READY = "Choose the file, and the AI to review it, then Review."
 REBUILD_READY = (
     "Choose the AI's answers saved beside a report (.ai.json), or a project, then Rebuild."
 )
-# The tabs, in their order: the last reviews one file, nothing compared.
-MODES = ("git", "files", "folders", "review", "rebuild")
+# The tabs, in their order: the last makes a report again, nothing compared.
+MODES = ("git", "files", "folders", "rebuild")
 PREFILLED_FILES = (".md", ".docx", ".odt")
 # What is compared, which Reset to defaults leaves as it is.
-COMPARED = ("mode", "repo", "old", "new", "old_folder", "new_folder", "single")
+COMPARED = ("mode", "repo", "old", "new", "old_folder", "new_folder")
 # The settings of a box of a number, as its error names them.
 NUMBER_NAMES = {"max_hidden": "Hidden lines", "assess_timeout": "The AI's timeout"}
 # The columns of the list of files sent to the AI as context, and their titles.
@@ -285,20 +278,13 @@ def settings_from_args(args: list[str], base: Settings) -> tuple[Settings, str]:
     the repository, the sides starting from their defaults; one folder in no
     repository (a backup, opened from Explorer's context menu, which gives
     one path) fills in the folders tab as the old folder, the new one left
-    to choose; one Markdown,
-    Word or OpenDocument file fills in the One file tab, to review it alone;
-    one JSON file (the NAME.ai.json saved beside a report) the Rebuild tab;
+    to choose; one JSON file (the NAME.ai.json saved beside a report) the Rebuild tab;
     two such files fill in the files tab, two
     folders the folders tab. Anything else is ignored, and the second value says why.
     """
     s = replace(base)
     if len(args) == 1:
         path = Path(args[0])
-        if prefillable(path):
-            s.mode = "review"
-            s.single = str(path.resolve())
-            s.output = ""  # next to the file (App.follow_sides)
-            return s, ""
         if path.is_file() and path.suffix.lower() == ".json":
             s.mode = "rebuild"
             s.rebuild_file = str(path.resolve())
@@ -317,7 +303,7 @@ def settings_from_args(args: list[str], base: Settings) -> tuple[Settings, str]:
             s.base = s.target = ""  # start from the defaults
             s.paths = []
             return s, ""
-        return s, f"Not a folder, a Markdown, Word, OpenDocument or JSON file: {path}"
+        return s, f"Not a folder or a JSON file: {path}"
     if len(args) == 2:
         old, new = Path(args[0]), Path(args[1])
         if prefillable(old) and prefillable(new):
@@ -419,7 +405,7 @@ def context_of(s: Settings) -> Context:
 
 def run_of(s: Settings) -> Run:
     """The run the settings ask for (pipeline.Run); ValueError for settings
-    that ask for none: sides or an AI to review with not chosen, a split or
+    that ask for none: sides not chosen, a split or
     a document of tracked changes the output cannot hold."""
     options = options_of(
         s,
@@ -429,13 +415,6 @@ def run_of(s: Settings) -> Run:
         moved_passage_settings=MovedPassageSettings.from_choices(s.moved_passages),
     )
     request = request_of(s)
-    if request and s.mode == "review":
-        request = replace(
-            request,
-            system=s.assess_review_prompt,
-            writing_system=s.assess_review_writing_prompt,
-            citations_system=s.assess_review_citations_prompt,
-        )
     if request and not (s.assess_general or s.assess_ai_writing or s.assess_citations):
         raise ValueError("choose at least one of the AI's checks")
     common = {
@@ -447,13 +426,6 @@ def run_of(s: Settings) -> Run:
         "general": s.assess_general,
         "citations": s.assess_citations,
     }
-    if s.mode == "review":
-        if not s.single:
-            raise ValueError("choose the file to review")
-        if not s.assess:
-            raise ValueError("choose an AI to review the file")
-        out = Path(with_format(s.output, "html")) if s.output else page_of("review", s.single, "")
-        return Run("review", s.single, out, **common)
     old, new = sides(s)
     fmt = s.output_format if s.output_format in FORMATS else "html"
     split = s.split if s.split in SPLITS else default_split(fmt)
@@ -502,8 +474,6 @@ class JobResult:
     additions: int
     deletions: int
     assessment: Assessment | None = None
-    # the name of the file reviewed alone, "" for a comparison
-    reviewed: str = ""
     # the other checks that failed, each what it is and why
     check_errors: tuple[tuple[str, str], ...] = ()
     # where the AI's answers were kept (NAME.ai.json), for a project; "": none
@@ -597,7 +567,6 @@ def run_job(s: Settings, messages, replies) -> None:
         counts.additions,
         counts.deletions,
         done.assessment,
-        c.repo_name if c.single else "",
         tuple(
             (name, a.error)
             for name, a in (
@@ -654,7 +623,7 @@ NUMBER_FIELDS = (
     "sentence_move_similarity",
 )
 # The fields of the sides of what is compared, which Save to follows.
-SIDES = ("old", "new", "old_folder", "new_folder", "single", "rebuild_file")
+SIDES = ("old", "new", "old_folder", "new_folder", "rebuild_file")
 # What only matters when an AI assesses, greyed out while none will
 # (App.view): each a field or a button of the AI card.
 AI_SWITCHES = (
@@ -674,10 +643,8 @@ AI_SWITCHES = (
     "assess_save_prompt",
     "assess_documents",
 )
-# Of those, what only applies to changes, greyed out reviewing one file.
-CHANGES_ONLY = ("assess_context", "assess_preview")
-# What a review and a report made again leave out (App.view).
-REVIEW_HIDDEN = ("row:split", "ignore_whitespace", "row:format", "row:reads")
+# What a report made again leaves out (App.view).
+REBUILD_HIDDEN = ("row:split", "ignore_whitespace", "row:format", "row:reads")
 
 
 def number_text(value: float) -> str:
@@ -791,10 +758,8 @@ class App:
         # Save to, while it is the default: it follows the sides (follow_sides)
         self.auto_output = ""
         # the split given up for the output's default, to come back with an
-        # output that can hold it (update_splits); "text", given up for
-        # "markers" reviewing one file, to come back after (update_comments)
+        # output that can hold it (update_splits)
         self.split_given_up: tuple[str, str] | None = None
-        self.comments_given_up = False
         # how the list of context files is sorted: (column, descending), None as added
         self.files_sort: tuple[str, bool] | None = None
         self.follow_sides()
@@ -822,26 +787,23 @@ class App:
         and the texts that change."""
         v = self.values
         mode = v["mode"]
-        review, rebuild = mode == "review", mode == "rebuild"
+        rebuild = mode == "rebuild"
         html = v["output_format"] == "html"
         active = self.ai_active()
         disabled: set[str] = set()
         hidden: set[str] = {f"side:{m}" for m in MODES if m != mode}
         # Word, tracked and OpenDocument, tracked only for two files of their
-        # kind (a repository or folders are only known once compared); a
-        # review is an HTML report
+        # kind (a repository or folders are only known once compared)
         old, new = str(v["old"]).strip(), str(v["new"]).strip()
         for fmt in FORMATS:
             other = fmt in TRACKED_FORMATS and mode == "files"
-            if (review and fmt != "html") or (other and not passes(check_paths, old, new, fmt)):
+            if other and not passes(check_paths, old, new, fmt):
                 disabled.add(f"output_format:{fmt}")
         for split in SPLITS:
-            if review or not passes(check_split, split, v["output_format"]):
+            if not passes(check_split, split, v["output_format"]):
                 disabled.add(f"split:{split}")
-        if review:
-            disabled.add("ignore_whitespace")
-        if review or rebuild:
-            hidden.update(REVIEW_HIDDEN)
+        if rebuild:
+            hidden.update(REBUILD_HIDDEN)
         if rebuild:  # remaking a report needs neither the comparison's options nor an AI
             hidden.update(("card:compared", "card:ai"))
         if self.ref_of(str(v["target"])) not in ("worktree", ""):
@@ -865,19 +827,13 @@ class App:
                 on = on and v["assess_general"]
             if name == "assess_mark_ai_writing":  # marked as that assessment is asked
                 on = on and v["assess_ai_writing"]
-            if name in CHANGES_ONLY:
-                on = on and not review
             if not on:
                 disabled.add(name)
         if not (active and v["assess_send_files"]):
             disabled.add("edit_files")
-        if review:  # a review sends the file as it is, and writes the report once
-            hidden.add("assess_preview")
         running = self.job is not None
         if rebuild:
             button = ("Rebuild", "Make the report again from the AI's saved answers, and open it")
-        elif review:
-            button = ("Review", "Have the AI review the file, write the report and open it")
         else:
             button = ("Compare", "Compare, write the output and open it")
         files = self.files_chosen()
@@ -888,21 +844,21 @@ class App:
                 **self.lists,
                 "assess_ai": self.ais or [],
                 "assess_effort": self.efforts,
-                "comments": [m for m in COMMENT_MODES if not (review and m == "text")],
+                "comments": list(COMMENT_MODES),
             },
             "disabled": sorted(disabled),
             "hidden": sorted(hidden),
             "text": {
                 "title": self.title(),
                 "status": self.status,
-                "source": "Saved report" if rebuild else "File" if review else "Versions",
+                "source": "Saved report" if rebuild else "Versions",
                 "run": "Cancel" if running else button[0],
                 "run_tip": (
                     "Stop this comparison and the AI assessment (Esc)"
                     if running
                     else f"{button[1]} (Ctrl+Enter)"
                 ),
-                "comments_tip": REVIEW_COMMENTS_TIP if review else COMMENTS_TIP,
+                "comments_tip": COMMENTS_TIP,
                 "files_summary": f"{counted(len(files), 'file')}: {names}"
                 if files
                 else "None chosen",
@@ -916,13 +872,7 @@ class App:
     def title(self) -> str:
         """The window's title: what it does, and the project open."""
         mode = self.values["mode"]
-        what = (
-            "rebuild a report"
-            if mode == "rebuild"
-            else "review one file"
-            if mode == "review"
-            else "compare two versions"
-        )
+        what = "rebuild a report" if mode == "rebuild" else "compare two versions"
         project = f" · {self.project_path.name}" if self.project_path else ""
         return f"prosediff: {what}{project}"
 
@@ -940,8 +890,6 @@ class App:
         if value == old and name != "repo":
             return
         self.values[name] = value
-        if name == "mode" and old == "review" and value == "files":
-            self.carry_single()
         if name in ("mode", *SIDES):
             self.follow_sides()
         if name == "mode":
@@ -956,27 +904,16 @@ class App:
         elif name == "assess_model":
             self.update_efforts()
 
-    def carry_single(self) -> None:
-        """From One file to Files: the file reviewed becomes the old version,
-        for its revision to be compared with it; not when it is the new one."""
-        single = str(self.values["single"]).strip()
-        if single and single != str(self.values["new"]).strip():
-            self.values["old"] = single
-
     def show_mode(self) -> None:
         """What a mode asks for: the status it starts from, an HTML report
-        to review one file or make one again, the splits and the comments
-        it offers."""
+        to make one again, the splits it offers."""
         mode = self.values["mode"]
         if mode != "git":
-            self.status = (
-                REBUILD_READY if mode == "rebuild" else REVIEW_READY if mode == "review" else READY
-            )
-        if mode in ("review", "rebuild") and self.values["output_format"] != "html":
+            self.status = REBUILD_READY if mode == "rebuild" else READY
+        if mode == "rebuild" and self.values["output_format"] != "html":
             self.values["output_format"] = "html"
             self.rename_output()
         self.update_splits()
-        self.update_comments()
 
     @locked
     def swap(self, what: str) -> None:
@@ -1010,19 +947,6 @@ class App:
             self.split_given_up = (self.values["split"], put)
             self.values["split"] = put
 
-    def update_comments(self) -> None:
-        """Comments offers, reviewing one file, markers or none (the AI is
-        sent the file's comments, or not); text, chosen, is given up for
-        markers, to come back with two versions compared."""
-        review = self.values["mode"] == "review"
-        if review and self.values["comments"] == "text":
-            self.values["comments"] = "markers"
-            self.comments_given_up = True
-        elif not review and self.comments_given_up:
-            if self.values["comments"] == "markers":  # not chosen since
-                self.values["comments"] = "text"
-            self.comments_given_up = False
-
     def rename_output(self) -> None:
         """Give the Save to file the extension of the format chosen."""
         output = str(self.values["output"]).strip()
@@ -1033,7 +957,7 @@ class App:
 
     def sides_page(self) -> str:
         """Where the output goes by default: next to the new file, into the new
-        folder, the file reviewed (page_of); "" comparing git versions, or sides
+        folder (page_of); "" comparing git versions, or sides
         not yet chosen."""
         v = self.values
         mode = v["mode"]
@@ -1051,10 +975,7 @@ class App:
                     return ""
                 return str(report.get("run", {}).get("output") or "")
             return ""
-        old, new = {
-            "review": ("single", "single"),
-            "folders": ("old_folder", "new_folder"),
-        }.get(mode, ("old", "new"))
+        old, new = ("old_folder", "new_folder") if mode == "folders" else ("old", "new")
         page = page_of(mode, str(v[old]).strip(), str(v[new]).strip(), FORMATS[v["output_format"]])
         return str(page.resolve()) if page else ""
 
@@ -1267,7 +1188,6 @@ class App:
         mode, v = self.values["mode"], self.values
         old, new = {
             "files": (v["old"], v["new"]),
-            "review": (v["single"], ""),
             "folders": (v["old_folder"], v["new_folder"]),
             "git": (v["repo"], ""),
         }.get(mode, ("", ""))
@@ -1318,43 +1238,27 @@ class App:
     @locked
     def instructions(self) -> list[dict]:
         """prosediff's prompts and the instructions, for large boxes of their
-        own: the prompts of the mode shown (the review of one file; or the
-        assessment of two versions, and whether their new text reads as
-        written by an AI), then the instructions. Each its field, its label,
+        own: the prompts (the assessment of two versions, whether their new
+        text reads as written by an AI, and the check of their new
+        citations), then the instructions. Each its field, its label,
         its text (a prompt left as prosediff's, prosediff's), its default
         (none for the instructions); one a file holds read-only, the file
         kept: it is read again at every run."""
-        review = self.values["mode"] == "review"
-        if review:
-            prompts = [
-                ("prosediff's prompt, for reviewing one file", "assess_review_prompt", "review"),
-                (
-                    "prosediff's prompt, for whether the file reads as AI-written",
-                    "assess_review_writing_prompt",
-                    "writing",
-                ),
-                (
-                    "prosediff's prompt, for checking the file's citations",
-                    "assess_review_citations_prompt",
-                    "citations",
-                ),
-            ]
-        else:
-            prompts = [
-                ("prosediff's prompt, for assessing the changes", "assess_prompt", "value"),
-                (
-                    "prosediff's prompt, for whether the new text reads as AI-written",
-                    "assess_writing_prompt",
-                    "writing",
-                ),
-                (
-                    "prosediff's prompt, for checking the new citations",
-                    "assess_citations_prompt",
-                    "citations",
-                ),
-            ]
+        prompts = [
+            ("prosediff's prompt, for assessing the changes", "assess_prompt", "value"),
+            (
+                "prosediff's prompt, for whether the new text reads as AI-written",
+                "assess_writing_prompt",
+                "writing",
+            ),
+            (
+                "prosediff's prompt, for checking the new citations",
+                "assess_citations_prompt",
+                "citations",
+            ),
+        ]
         # the instructions last, with no default to restore
-        boxes = [(label, name, default_system(kind, review)) for label, name, kind in prompts]
+        boxes = [(label, name, default_system(kind)) for label, name, kind in prompts]
         boxes.append(("Your instructions, added to the prompt", "assess_instructions", ""))
         shown = []
         for label, name, default in boxes:
@@ -1404,7 +1308,6 @@ class App:
             "new": ("The new file", False, []),
             "old_folder": ("The old folder", True, []),
             "new_folder": ("The new folder", True, []),
-            "single": ("The file to review", False, []),
             "rebuild_file": (
                 "The AI's saved answers",
                 False,
@@ -1562,11 +1465,9 @@ class App:
                 self.values[name] = value
         self.values["assess_ai"] = NO_ASSESSMENT if self.ais is not None else LOADING
         self.split_given_up = None
-        self.comments_given_up = False
         self.update_models()
         self.rename_output()
         self.update_splits()
-        self.update_comments()
         self.status = "Options reset to their defaults (not saved)."
 
     # Projects ------------------------------------------------------------------
@@ -1590,7 +1491,7 @@ class App:
             return
         path = self.project_path
         if ask or path is None:
-            sides = [s.single, s.new, s.old, s.new_folder, s.repo]
+            sides = [s.new, s.old, s.new_folder, s.repo]
             near = next((Path(p) for p in sides if p.strip()), None)
             chosen = self.ui.ask_save(
                 "Save project",
@@ -1698,7 +1599,7 @@ class App:
     # Running -------------------------------------------------------------------
 
     def run(self) -> None:
-        """Compare (review, rebuild) as the fields say, in a process of its
+        """Compare (or rebuild) as the fields say, in a process of its
         own that Cancel stops; its stages in the progress log."""
         with self.lock:
             if self.job is not None:
@@ -1713,9 +1614,6 @@ class App:
                 self.complain(
                     "Choose the AI's saved answers (.ai.json), or a project (.prosediff)."
                 )
-                return
-            if s.mode == "review" and not s.assess:
-                self.complain("Choose an AI, under AI assessment, to review the file.")
                 return
             if s.assess and s.output_format == "html" and s.mode != "rebuild":
                 try:
@@ -1835,9 +1733,7 @@ class App:
         path, assessment = result.path, result.assessment
         self.keep_answers(s, result)
         summary = (
-            f"{result.reviewed} reviewed"
-            if result.reviewed
-            else f"{counted(result.files, 'file')} changed, "
+            f"{counted(result.files, 'file')} changed, "
             f"+{result.additions:,} −{result.deletions:,} lines"
         )
         if assessment is not None:
@@ -1865,13 +1761,10 @@ class App:
         whether its text goes to the AI is asked on the Open screen
         (answer_preview)."""
         self.set_stage("Preview open: send it to the AI?")
-        what, it = (
-            ("the file", "it") if self.job_settings.mode == "review" else ("the changes", "them")
-        )
         self.preview_text = (
             f"The report without the AI assessment is open: {path.name}. "
-            f"Send {what} to {self.job_settings.assess} for assessment? Send: the "
-            f"AI assesses {it} and the report is written again with its assessment. "
+            f"Send the changes to {self.job_settings.assess} for assessment? Send: the "
+            f"AI assesses them and the report is written again with its assessment. "
             "Don't send: the report stays as it is."
         )
         self.preview_path = path
@@ -1896,10 +1789,6 @@ class App:
 COMMENTS_TIP = (
     "markers: only the comments added or removed, set apart (a marker and a panel in the "
     "HTML report, CriticMarkup in the diffs); text: compared as text; none: left out."
-)
-REVIEW_COMMENTS_TIP = (
-    "markers: the file's comments shown as markers and in a panel, and sent to the AI, "
-    "which checks whether the text answers them; none: left out, and not sent to the AI."
 )
 
 
@@ -2352,12 +2241,11 @@ def show_error(text: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """prosediff-gui [REPOSITORY | FOLDER | FILE | OLD NEW | PROJECT]: the
+    """prosediff-gui [REPOSITORY | FOLDER | OLD NEW | PROJECT]: the
     window, prefilled from the arguments when they are a git repository,
-    Markdown, Word or OpenDocument files, or folders; one folder in no git
-    repository fills in the folders tab as the old folder; one file fills in the One
-    file tab, to review it alone, one JSON file (NAME.ai.json) the Rebuild
-    tab, and a project (NAME.prosediff) opens it.
+    two Markdown, Word or OpenDocument files, or folders; one folder in no git
+    repository fills in the folders tab as the old folder; one JSON file
+    (NAME.ai.json) fills in the Rebuild tab, and a project (NAME.prosediff) opens it.
     Arguments that are none of these are reported in an error window, with
     the arguments received, and the program exits once it is closed."""
     from prosediff.saved import PROJECT_SUFFIX, SavedError, project_choices

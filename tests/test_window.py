@@ -13,7 +13,7 @@ import json
 import pytest
 from helpers import ADVICE, FIXED, assessment, pair, two_files
 
-from prosediff import Options, gui, render
+from prosediff import Options, compare_paths, gui, render
 from prosediff.assess import ModelInfo
 from prosediff.saved import project_choices, save_project
 
@@ -129,7 +129,7 @@ def test_the_open_screen_shows_the_settings_and_sends_back_each_change(browser, 
     app = gui.App(Ui(), gui.Settings(mode="files", old=str(old), new=str(new)))
     page = open_screen(browser, tmp_path, app)
     assert page.input_value("#f-old") == str(old)
-    assert page.is_visible("#f-new") and not page.is_visible("#f-single")
+    assert page.is_visible("#f-new") and not page.is_visible("#f-rebuild")
     assert page.is_disabled("input[name=output_format][value=docx]")
     assert not page.is_disabled("input[name=output_format][value=diff]")
     assert page.input_value("#f-output").endswith("old_vs_new.html")
@@ -137,11 +137,11 @@ def test_the_open_screen_shows_the_settings_and_sends_back_each_change(browser, 
     until(page, app, lambda a: a.values["old"] == str(new))
     page.wait_for_function(f"document.querySelector('#f-old').value === {json.dumps(str(new))}")
     assert page.input_value("#f-output").endswith("new_vs_old.html")
-    page.click("text=One file")
-    page.wait_for_function("document.title === 'prosediff: review one file'")
-    assert page.is_visible("#f-single") and not page.is_visible("#f-old")
-    assert page.inner_text("#run") == "Review"
-    # a review compares nothing: the splits and the format left out
+    page.click("text=Rebuild")
+    page.wait_for_function("document.title === 'prosediff: rebuild a report'")
+    assert page.is_visible("#f-rebuild") and not page.is_visible("#f-old")
+    assert page.inner_text("#run") == "Rebuild"
+    # a rebuild compares nothing: the splits and the format left out
     assert not page.is_visible("text=Compare by") and not page.is_visible("text=Unified diff")
 
 
@@ -379,17 +379,12 @@ def test_the_log_made_taller_from_its_top(browser, tmp_path):
 
 
 def fixed_report(tmp_path):
-    """A review beside the file with the AI's fixes (FIXED applied, ADVICE
-    not), with the documents to download."""
-    from prosediff.diff import review_file
-    from prosediff.pipeline import Run, fixes_shown
-
-    path = pair(tmp_path, "docx")[1]
-    a = assessment([FIXED, ADVICE])
-    comparison, shown = fixes_shown(Run("review", str(path), tmp_path / "out.html"), a)
+    """A report of two Word documents with the AI's problems (FIXED comes
+    with a fix, ADVICE not), and the documents to download."""
+    old, new = pair(tmp_path, "docx")
+    c = compare_paths(str(old), str(new), Options())
     out = tmp_path / "report.html"
-    single = review_file(path, Options())
-    out.write_text(render(comparison, assessment=shown, documents_of=(single, a)), encoding="utf-8")
+    out.write_text(render(c, assessment=assessment([FIXED, ADVICE])), encoding="utf-8")
     return out
 
 
@@ -415,8 +410,8 @@ def test_the_choices_made_in_a_report_kept_in_the_project(browser, tmp_path):
     answers; the report opened again shows them as they were left."""
     report = fixed_report(tmp_path)
     project = tmp_path / "paper.prosediff"
-    save_project(project, {"mode": "review"}, ANSWERS)
-    app = gui.App(Ui(), gui.Settings(mode="review"), (project, ANSWERS, None))
+    save_project(project, {"mode": "files"}, ANSWERS)
+    app = gui.App(Ui(), gui.Settings(mode="files"), (project, ANSWERS, None))
     app.report_serial = 1
     page = open_in_app(browser, report, app, 1)
     fixed = page.locator(".card.problem", has_text="Nothing supports")
@@ -434,8 +429,6 @@ def test_the_choices_made_in_a_report_kept_in_the_project(browser, tmp_path):
         .locator(".keep-box")
         .is_checked()
     )
-    # the fix undone on the page too: the original words back on the right
-    assert page.locator("td.code.right .fix-orig").first.is_visible()
     page.context.close()
 
 
@@ -446,8 +439,8 @@ def test_choices_of_a_report_the_project_does_not_hold_wait_for_save_project(bro
     last one keeps none."""
     report = fixed_report(tmp_path)
     project = tmp_path / "paper.prosediff"
-    save_project(project, {"mode": "review"}, None)
-    app = gui.App(Ui(), gui.Settings(mode="review"), (project, ANSWERS, None))
+    save_project(project, {"mode": "files"}, None)
+    app = gui.App(Ui(), gui.Settings(mode="files"), (project, ANSWERS, None))
     app.report_serial = 2
     older = open_in_app(browser, report, app, 1)
     older.locator(".card.problem .fix-toggle").first.click()
@@ -513,7 +506,7 @@ def test_a_report_exported_from_the_window(browser, tmp_path):
     """Export HTML in prosediff's window: the report's own file saved where
     the dialog says, the choices made in it written in."""
     report = fixed_report(tmp_path)
-    app = gui.App(Ui(), gui.Settings(mode="review"))
+    app = gui.App(Ui(), gui.Settings(mode="files"))
     app.report_serial = 1
     out = tmp_path / "sent" / "paper_report.html"
     out.parent.mkdir()
@@ -562,7 +555,7 @@ class ZoomingUi(Ui):
 def zoom_page(browser, report, ui, context=None, shown=True):
     """The report in prosediff's window (its calls answered as by ReportApi),
     once it has asked for its zoom."""
-    app = gui.App(ui, gui.Settings(mode="review"))
+    app = gui.App(ui, gui.Settings(mode="files"))
     page = (context or browser.new_context()).new_page()
     bridge = gui.ReportApi(app, None, report, ui)
     page.expose_function(
@@ -637,7 +630,7 @@ def test_a_document_to_download_saved_through_the_window(browser, tmp_path):
     target = tmp_path / "saved" / "with_fixes.docx"
     target.parent.mkdir()
     ui.answers["ask_save"] = str(target)
-    app = gui.App(ui, gui.Settings(mode="review"))
+    app = gui.App(ui, gui.Settings(mode="files"))
     page = open_in_app(browser, report, app, None)
     page.click(".toolbar .save-button")
     page.click(".toolbar .ai-download:has-text('With AI fixes')")
@@ -660,10 +653,8 @@ def test_all_fixes_undone_and_made_again(browser, tmp_path):
     button.click()
     assert button.inner_text() == "↷ Redo all fixes (1)"
     assert "Redo" in page.locator(".card.problem .fix-toggle").first.inner_text()
-    assert page.locator("td.code.right .fix-orig").first.is_visible()
     button.click()
     assert button.inner_text() == "↶ Undo all fixes (1)"
-    assert not page.locator("td.code.right .fix-orig").first.is_visible()
     page.context.close()
 
 

@@ -377,18 +377,15 @@ def test_a_fix_keeps_the_documents_quotes_and_dashes():
 
 
 @pytest.mark.parametrize("fmt", ["docx", "odt"])
-@pytest.mark.parametrize("alone", [True, False], ids=["review", "compared"])
-def test_the_co_authors_changes_and_comments_are_kept(tmp_path, fmt, alone):
+def test_the_co_authors_changes_and_comments_are_kept(tmp_path, fmt):
     """The file with the AI's fixes is the file itself, the co-authors'
     tracked changes and comments in it as they were, the AI's added: its fix
     of words a co-author put in is a change of its own beside theirs, not
     within it. All accepted, the fixed text."""
-    from prosediff.diff import review_file
-
     old, new = pair(tmp_path, fmt)
     co_authored(new, fmt)
-    c = review_file(new, Options()) if alone else compare_paths(str(old), str(new), Options())
-    # compared, no document of the changes since the old version: the
+    c = compare_paths(str(old), str(new), Options())
+    # no document of the changes since the old version: the
     # co-author's are tracked in the new one already
     (got,) = downloads(c, assessment([FIXED, ADVICE]))
     assert got.name == f"new_with_AI_fixes.{fmt}"

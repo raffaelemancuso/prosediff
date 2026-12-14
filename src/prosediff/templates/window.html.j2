@@ -213,7 +213,6 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
   <symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4L13 8z"/></symbol>
   <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></symbol>
   <symbol id="i-files" viewBox="0 0 16 16"><path d="M5.5 1.5h6l2 2v8h-8z M3.5 4.5v10h7"/></symbol>
-  <symbol id="i-file" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M5.5 8h5 M5.5 10.5h5"/></symbol>
   <symbol id="i-git" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 3-7 2-7 4"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 16 16"><path d="M13 7A5 5 0 0 0 3.5 5M3 9a5 5 0 0 0 9.5 2M3.5 2v3h3M12.5 14v-3h-3"/></symbol>
 </svg>
@@ -243,7 +242,6 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
     <label title="Two versions in a git repository: commits, the index, the working tree."><input type="radio" name="mode" value="git" data-field="mode"><span><svg class="i"><use href="#i-git"/></svg>Git repository</span></label>
     <label title="Two files: Word, OpenDocument, Markdown, text."><input type="radio" name="mode" value="files" data-field="mode"><span><svg class="i"><use href="#i-files"/></svg>Files</span></label>
     <label title="Two folders, file by file."><input type="radio" name="mode" value="folders" data-field="mode"><span><svg class="i"><use href="#i-folder"/></svg>Folders</span></label>
-    <label title="One file alone, reviewed by an AI: nothing compared."><input type="radio" name="mode" value="review" data-field="mode"><span><svg class="i"><use href="#i-file"/></svg>One file</span></label>
     <label title="A report made again from the AI's answers saved beside it."><input type="radio" name="mode" value="rebuild" data-field="mode"><span><svg class="i"><use href="#i-repeat"/></svg>Rebuild</span></label>
   </div>
 
@@ -293,13 +291,6 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
       <input type="text" class="wide" id="f-include" data-field="include" title="The files compared: patterns separated by |, matched against each file's name (its path within the folder for a pattern with a /); empty: every file.">
       <span></span>
       <label class="switch wide" title="Compare only the files found at the same path in both folders: those only in one (added, deleted or renamed) are left out."><input type="checkbox" data-field="common_only">Only the files in both folders</label>
-    </div>
-    <div class="rows" data-id="side:review">
-      <label class="label" for="f-single">File</label>
-      <input type="text" id="f-single" data-field="single">
-      <button class="icon" type="button" data-act="pick" data-arg="single" title="Choose the file to review"><svg class="i"><use href="#i-folder"/></svg></button>
-      <span></span>
-      <span class="note wide">One file alone, reviewed whole by the AI chosen below: nothing compared. A Word or OpenDocument file comes back with the AI's comments and fixes.</span>
     </div>
     <div class="rows" data-id="side:rebuild">
       <label class="label" for="f-rebuild">Saved answers</label>
@@ -386,16 +377,16 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
       <span class="label top" title="What the AI is asked, each a call of its own, all at once: at least one.">Checks</span>
       <div class="check-grid wide">
       <div role="group" aria-label="Checks">
-        <label class="switch" title="The AI's assessment of the changes as a whole (one file: its review): a verdict, what changed, what improved, and the problems, marked in the text as asked below."><input type="checkbox" data-field="assess_general">General assessment</label>
-        <label class="switch" title="Also ask the AI, apart, whether the text the changes added (one file: the file) reads as written by an AI: a second assessment, its verdict (likely, possibly or unlikely) in the report's top bar. An indication, not a proof: careful writers show the same signs, and writers in a second language are often taken for an AI wrongly. One file has no earlier version to weigh the text against: a weaker judgement still."><input type="checkbox" data-field="assess_ai_writing">AI writing</label>
-        <label class="switch" title="Also have the AI check, apart, the citations the changes added (one file: all of its citations): whether the reference list holds each (in the document, or in the other files sent), whether it fits what it is cited for as far as the AI knows the source, whether it looks mistaken or invented; each marked in the text. From what the AI knows of the sources, not their text: check them against the sources."><input type="checkbox" data-field="assess_citations">New citations</label>
+        <label class="switch" title="The AI's assessment of the changes as a whole: a verdict, what changed, what improved, and the problems, marked in the text as asked below."><input type="checkbox" data-field="assess_general">General assessment</label>
+        <label class="switch" title="Also ask the AI, apart, whether the text the changes added reads as written by an AI: a second assessment, its verdict (likely, possibly or unlikely) in the report's top bar. An indication, not a proof: careful writers show the same signs, and writers in a second language are often taken for an AI wrongly."><input type="checkbox" data-field="assess_ai_writing">AI writing</label>
+        <label class="switch" title="Also have the AI check, apart, the citations the changes added: whether the reference list holds each (in the document, or in the other files sent), whether it fits what it is cited for as far as the AI knows the source, whether it looks mistaken or invented; each marked in the text. From what the AI knows of the sources, not their text: check them against the sources."><input type="checkbox" data-field="assess_citations">New citations</label>
       </div>
       <div>
         <label class="switch" title="Have the AI mark each problem in the text, from its first words to its last, with what is wrong and the change it proposes: a numbered badge before each in the HTML report, its passage highlighted when clicked, and a card in the margin beside it."><input type="checkbox" data-field="assess_annotate">Mark problems in the text</label>
-        <label class="switch" title="Also have the AI mark each passage that reads as written by an AI, in the same check as AI writing: comparing, only text the changes added; reviewing one file, any passage of it. Each is marked in the text and in the margin, and a comment in the documents to download. An indication, not a proof. Needs &quot;AI writing&quot;."><input type="checkbox" data-field="assess_mark_ai_writing">Mark AI-written passages</label>
+        <label class="switch" title="Also have the AI mark each passage that reads as written by an AI, in the same check as AI writing, only text the changes added. Each is marked in the text and in the margin, and a comment in the documents to download. An indication, not a proof. Needs &quot;AI writing&quot;."><input type="checkbox" data-field="assess_mark_ai_writing">Mark AI-written passages</label>
         <label class="switch" data-id="assess_preview" title="First write the report without the assessment and open it, then ask whether to send the changes to the AI: to check what it will read before it reads it. No: the report stays as it is, unassessed."><input type="checkbox" data-field="assess_preview">Preview before sending</label>
-        <label class="switch" title="Let the AI edit the text: each fix it proposes is a rewording of the passage, a tracked change in the documents to download and, reviewing one file, the report a diff of the file and the file with the fixes. Off: it only marks the problems and says what to do; the text is left as it is. Needs &quot;Mark problems in the text&quot;."><input type="checkbox" data-field="assess_edits">Allow text edits</label>
-        <label class="switch" title="Comparing a Word document with another (or an OpenDocument text with another), put in the HTML report the documents to download from the AI assessment: the new version with the AI's fixes as tracked changes, to accept or reject, its own (the co-authors') kept; and, when it has none, the tracked changes with the AI's comments. Review mode chooses which problems they hold. They make the report larger: about 2.7 times the document's size. Needs &quot;Mark problems in the text&quot;."><input type="checkbox" data-field="assess_documents">Documents to download</label>
+        <label class="switch" title="Let the AI edit the text: each fix it proposes is a rewording of the passage, a tracked change in the documents to download. Off: it only marks the problems and says what to do; the text is left as it is. Needs &quot;Mark problems in the text&quot;."><input type="checkbox" data-field="assess_edits">Allow text edits</label>
+        <label class="switch" title="A Word document compared with another (or an OpenDocument text with another), put in the HTML report the documents to download from the AI assessment: the new version with the AI's fixes as tracked changes, to accept or reject, its own (the co-authors') kept; and, when it has none, the tracked changes with the AI's comments. Review mode chooses which problems they hold. They make the report larger: about 2.7 times the document's size. Needs &quot;Mark problems in the text&quot;."><input type="checkbox" data-field="assess_documents">Documents to download</label>
         <label class="switch" title="Also put the exact text the AI was sent (its system prompt and its message) in the HTML report, in a closed panel at its end: to see what it read."><input type="checkbox" data-field="assess_save_prompt">Save AI prompt</label>
       </div>
       </div>

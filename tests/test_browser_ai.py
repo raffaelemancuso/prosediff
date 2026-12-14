@@ -6,8 +6,6 @@ Skipped when Playwright's Chromium is not installed
 (uv run playwright install chromium).
 """
 
-import zipfile
-
 import pytest
 from helpers import (
     ADVICE,
@@ -16,7 +14,6 @@ from helpers import (
     authors_of,
     co_authored,
     comments_of,
-    docx,
     highlighted,
     lines,
     open_report,
@@ -246,11 +243,13 @@ def test_a_fix_left_out_gives_the_co_authors_words_back(browser, tmp_path, fmt):
     downloaded file as the co-author left it, their insertion and deletion
     still tracked, all accepted the text unfixed, all rejected the text
     before them."""
-    from prosediff.diff import review_file
-
-    new = co_authored(pair(tmp_path, fmt)[1], fmt)
+    old, new = pair(tmp_path, fmt)
+    co_authored(new, fmt)
     page = open_report(
-        browser, tmp_path, review_file(new, Options()), assessment=assessment([FIXED, ADVICE])
+        browser,
+        tmp_path,
+        compare_paths(str(old), str(new), Options()),
+        assessment=assessment([FIXED, ADVICE]),
     )
     page.keyboard.press("r")
     page.locator("#review-list .with-check", has_text="Nothing supports").locator("input").uncheck()
@@ -425,85 +424,23 @@ def test_a_problems_comment_marked_resolved_in_the_download(browser, tmp_path, f
     assert not any(v for k, v in found.items() if not k.startswith("Which checks?"))
 
 
-def test_a_fix_applied_shown_on_its_card(browser, tmp_path):
-    """In the report of one file's fixes, a problem whose fix the version on
-    the right holds says so, its card set apart; one without a fix does not."""
-    from prosediff.diff import review_file
-    from prosediff.pipeline import Run, fixes_shown
-
-    path = tmp_path / "paper.docx"
-    docx(
-        path,
-        [
-            [("run", "We find a large and significant effect.")],
-            [("run", "Robustness checks confirm every result.")],
-        ],
-    )
-    a = assessment([FIXED, ADVICE])
-    run = Run("review", str(path), tmp_path / "out.html")
-    comparison, shown = fixes_shown(run, a)
-    single = review_file(path, Options())
-    page = open_report(browser, tmp_path, comparison, assessment=shown, documents_of=(single, a))
-    applied = page.locator(".card.problem.applied")
-    assert applied.count() == 1
-    assert "Fix already applied" in applied.inner_text()
-    assert "Nothing supports" in applied.inner_text()
-    # no "Marked in the original": the card says the fix is applied
-    assert "Marked in" not in applied.inner_text() and "old version" not in applied.inner_text()
-    # its comment resolved in the documents from the start; the other not
-    assert applied.locator(".resolve-box").is_checked()
-    # a box clicked on a pinned card leaves it pinned
-    applied.locator(".chip").click()
-    assert "active" in applied.get_attribute("class")
-    applied.locator(".resolve-box").uncheck()
-    applied.locator(".resolve-box").check()
-    applied.locator(".foot").click(position={"x": 2, "y": 2})
-    assert "active" in applied.get_attribute("class")
-    other = page.locator(".card.problem", has_text="Which checks?")
-    assert "applied" not in other.get_attribute("class")
-    assert not other.locator(".resolve-box").is_checked()
-    assert "Marked in" not in other.inner_text()
-    # and so in the file downloaded: one comment resolved, the fixed one's
-    d = save_document(page)
-    out = tmp_path / "fixed.docx"
-    d.save_as(out)
-    extended = zipfile.ZipFile(out).read("word/commentsExtended.xml").decode()
-    assert extended.count('w15:done="1"') == 1
-    page.context.close()
-
-
 @pytest.mark.parametrize("fmt", ["docx", "odt"])
-def test_a_fix_shown_highlighted_and_undone(browser, tmp_path, fmt):
+def test_a_fix_shown_and_undone(browser, tmp_path, fmt):
     """A problem that comes with a fix says so on its card, with the words
-    it puts in; pinned, its fix's words in the version with the AI's fixes
-    are highlighted too. Its button undoes the fix: the original words back
-    on the right, the card saying so, and the document downloaded without
-    the fix, its comment saying it was undone (its resolved mark kept);
-    again, the fix is back."""
-    from prosediff.diff import review_file
-    from prosediff.pipeline import Run, fixes_shown
-
-    path = pair(tmp_path, fmt)[1]
-    a = assessment([FIXED, ADVICE])
-    comparison, shown = fixes_shown(Run("review", str(path), tmp_path / "out.html"), a)
-    single = review_file(path, Options())
-    page = open_report(browser, tmp_path, comparison, assessment=shown, documents_of=(single, a))
+    it puts in. Its button undoes the fix: the document downloaded without
+    the fix, its comment saying it was undone; again, the fix is back."""
+    old, new = pair(tmp_path, fmt)
+    c = compare_paths(str(old), str(new), Options())
+    page = open_report(browser, tmp_path, c, assessment=assessment([FIXED, ADVICE]))
     fixed = page.locator(".card.problem", has_text="Nothing supports")
     other = page.locator(".card.problem", has_text="Which checks?")
     assert fixed.locator(".fix-chip").inner_text() == "Fix"
     assert "Fix: “a small and significant effect.”" in fixed.inner_text()
     assert other.locator(".fix-chip").count() == 0 and other.locator(".fix-toggle").count() == 0
-    fixed.locator(".chip").click()
-    lit = page.evaluate("[...CSS.highlights.get('pin')].map(r => r.toString())")
-    lit = [t.replace("\xad", "") for t in lit]
-    assert "a large and significant effect." in lit and "a small and significant effect." in lit
-    right = page.locator("td.code.right", has_text="significant effect").first
     button = fixed.locator(".fix-toggle")
     assert button.inner_text() == "↶ Undo fix"
     button.click()
-    assert "a large and significant effect." in right.inner_text().replace("\xad", "")
-    assert "small" not in right.inner_text()
-    assert "Fix undone" in fixed.inner_text() and button.inner_text() == "↷ Redo fix"
+    assert button.inner_text() == "↷ Redo fix"
     undone = tmp_path / f"undone.{fmt}"
     save_document(page).save_as(undone)
     assert "We find a large and significant effect." in lines(undone, "accept-all")
@@ -511,31 +448,8 @@ def test_a_fix_shown_highlighted_and_undone(browser, tmp_path, fmt):
     assert len(texts) == 1 and texts[0].startswith("↶ Fix undone")
     assert "this document leaves it out" in texts[0]
     button.click()
-    assert "small" in right.inner_text() and button.inner_text() == "↶ Undo fix"
+    assert button.inner_text() == "↶ Undo fix"
     redone = tmp_path / f"redone.{fmt}"
     save_document(page).save_as(redone)
     assert "We find a small and significant effect." in lines(redone, "accept-all")
-    page.context.close()
-
-
-def test_a_fix_undone_keeps_the_original_formatting(browser, tmp_path):
-    """A fix undone puts back the original words as the original shows them,
-    a heading still a heading, without the original's change marks."""
-    from prosediff.assess import Annotation
-    from prosediff.pipeline import Run, fixes_shown
-
-    path = pair(tmp_path, "docx")[1]
-    title = Annotation(
-        "new", "Introduction", "and aims", "Vague.", "Say which.", "Introduction and goals"
-    )
-    comparison, shown = fixes_shown(
-        Run("review", str(path), tmp_path / "out.html"), assessment([title])
-    )
-    page = open_report(browser, tmp_path, comparison, assessment=shown)
-    right = page.locator("td.code.right", has_text="Introduction").first
-    page.locator(".card.problem .fix-toggle").click()
-    put_back = right.locator(".fix-orig")
-    assert put_back.inner_text().replace("\xad", "") == "Introduction and aims"
-    assert put_back.locator(".s-h1").count() > 0
-    assert put_back.locator("del, ins, .ai-mark").count() == 0
     page.context.close()

@@ -28,9 +28,8 @@ Markdown too.**
 - **It hands you back the document**: the Word or LibreOffice file with the
   AI's comments, and its fixes as tracked changes to accept or reject one by
   one.
-- **It reviews a single file too**, with no older version to compare: the
-  report is then a diff of the file and the file with the AI's fixes
-  applied. It can also check whether the text reads as AI-written.
+- **It can also check whether the new text reads as AI-written**, and the
+  citations the changes added.
 - **It finds moved paragraphs even when they were edited**: a paragraph,
   sentence or passage moved elsewhere is shown at both ends as a move, the
   words changed on the way highlighted, where code diffs see an unrelated
@@ -43,7 +42,7 @@ Markdown too.**
 **What the AI reads.** Comparing two versions, the AI is sent prosediff's
 own word diff between them (`[-removed-]`, `{+added+}`), computed from the
 two texts and not from the files' Track Changes, and, by default, the whole
-new version. Reviewing one file, it is sent the file. Other files can go with it as
+new version. Other files can go with it as
 context, to draw on, not to assess (`--assess-file`, or the window's
 **Other files** switch): a journal's guidelines, a reviewer's report, a
 cited paper, as PDF, Word, OpenDocument, Markdown or text. Either way, a Word or
@@ -76,7 +75,6 @@ of a git repository.
   Track Changes was on, and shows only the comments added or removed.
   Comments marked resolved in Word or LibreOffice, and their replies, are
   skipped by default: hidden from the report and never sent to the AI,
-  whether two versions are compared or one file is reviewed
   (`--no-skip-resolved`, or the window's **Skip resolved comments**
   switch, keeps them).
 - **It lines the versions up correctly**: an edited paragraph faces the one
@@ -106,7 +104,7 @@ Run `prosediff-gui`, or double-click it (on Windows it opens no console).
 In the window:
 
 1. Choose what to compare: two **Files**, two **Folders**, two versions in a
-   **Git repository**, or **One file** for the AI to review alone.
+   **Git repository**.
 2. Optionally, pick an **AI** (Claude Code, Codex, Ollama or an API model),
    its model and effort.
 3. Click **Compare** (Ctrl+Enter). The report opens in a window of its own,
@@ -135,7 +133,7 @@ these tables are made by `docs/make_interface_map.py`.
 | # | Name | What it does | In the code |
 |---|---|---|---|
 | 1 | Menu bar | File: open and save a project (`.prosediff`); Options: save the options for next time, or reset them. | `nav.menubar` |
-| 2 | Mode tabs | What to compare: two versions in a git repository, two files, two folders, one file reviewed by the AI, or a report rebuilt from the AI's saved answers. The Versions card shows the fields of the mode chosen. | `.modes` |
+| 2 | Mode tabs | What to compare: two versions in a git repository, two files, two folders, or a report rebuilt from the AI's saved answers. The Versions card shows the fields of the mode chosen. | `.modes` |
 | 3 | Versions card | What is compared. | `card:source` |
 | 4 | Repository | The git repository, or a folder in it. | `#f-repo` |
 | 5 | Choose button | Chooses the repository in a dialog; in the Files and Folders modes each field has one, and a button swaps the two. | `data-act="pick"` |
@@ -177,7 +175,7 @@ these tables are made by `docs/make_interface_map.py`.
 | 41 | Save AI prompt | Puts in the report the exact text the AI was sent. | `assess_save_prompt` |
 | 42 | Status line | What the window is doing; here, the commits listed. | `.status` |
 | 43 | Advanced settings | Opens the settings few change: context lines, alignment, moved text, encoding, AI timeout. | `data-dialog="advanced"` |
-| 44 | Compare button | Runs the comparison (Ctrl+Enter); Review in the One file mode. | `#run` |
+| 44 | Compare button | Runs the comparison (Ctrl+Enter). | `#run` |
 
 Not in the picture: the **Progress log** (`#progress`), under the cards while a comparison runs; the **preview bar** (`#preview`), which asks whether to send the changes to the AI; the dialogs **Advanced settings** (`#advanced`), **Files to send the AI** (`#files`) and **Instructions for the AI** (`#instructions`).
 

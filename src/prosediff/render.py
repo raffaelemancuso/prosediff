@@ -157,7 +157,6 @@ def render(
     assessment: Assessment | None = None,
     writing: Assessment | None = None,
     documents: bool = True,
-    documents_of: tuple[Comparison, Assessment] | None = None,
     citations: Assessment | None = None,
     run: dict | None = None,
 ) -> str:
@@ -174,9 +173,7 @@ def render(
     (with_checks). documents: when the
     AI marked problems in a Word document or an OpenDocument text, compared
     paragraph by paragraph, the report holds the documents made of them to
-    download (prosediff.aidocs); documents_of, the comparison and the
-    assessment they are made of when not these (a review's fixes shown as a
-    diff: the file and the assessment as the AI made it)."""
+    download (prosediff.aidocs)."""
     if align not in ALIGNMENTS:
         raise ValueError(f"align must be one of {ALIGNMENTS}, not {align!r}")
     template = _env.get_template("report.html.j2")
@@ -188,9 +185,7 @@ def render(
     if documents and by_paragraph and marked is not None and marked.annotations:
         from prosediff.aidocs import downloads  # python-docx and odfdo: only then
 
-        if documents_of is not None:
-            documents_of = (documents_of[0], with_checks(documents_of[1], writing, citations))
-        ai_documents = downloads(*(documents_of or (comparison, marked)))
+        ai_documents = downloads(comparison, marked)
     if sentences is not None:
         set_apart(sentences, "s-")
     return template.render(
@@ -202,7 +197,7 @@ def render(
         align=align,
         assessment=assessment,
         marked=marked,
-        checks=checks_of(assessment, writing, citations, comparison.single),
+        checks=checks_of(assessment, writing, citations),
         ai_documents=ai_documents,
         fflate=fflate() if ai_documents else "",
         generated=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -237,7 +232,6 @@ def checks_of(
     assessment: Assessment | None,
     writing: Assessment | None,
     citations: Assessment | None,
-    single: bool = False,
 ) -> list[dict]:
     """The checks the AI made, for its drawer's tabs: each one's id, name,
     note and assessment, the general assessment first."""
@@ -245,8 +239,6 @@ def checks_of(
     for check, a in (("assessment", assessment), ("writing", writing), ("citations", citations)):
         if a is not None:
             title, note = CHECK_TABS[check]
-            if check == "assessment" and single:
-                title = "Review"
             out.append({"id": check, "title": title, "note": note, "a": a})
     return out
 
@@ -263,7 +255,6 @@ def write_output(
     assessment: Assessment | None = None,
     writing: Assessment | None = None,
     documents: bool = True,
-    documents_of: tuple[Comparison, Assessment] | None = None,
     citations: Assessment | None = None,
     run: dict | None = None,
 ) -> Path:
@@ -279,8 +270,6 @@ def write_output(
     the other formats have none. documents as in render."""
     if fmt not in FORMATS:
         raise ValueError(f"format must be one of {tuple(FORMATS)}, not {fmt!r}")
-    if comparison.single and fmt != "html":
-        raise ValueError("a file reviewed alone has no changes: its review is an HTML report")
     if fmt in TRACKED_FORMATS:
         return write_tracked(comparison, path, fmt)
     if fmt != "html":
@@ -295,7 +284,6 @@ def write_output(
             assessment=assessment,
             writing=writing,
             documents=documents,
-            documents_of=documents_of,
             citations=citations,
             run=run,
         )
@@ -326,21 +314,8 @@ def assess_comparison(
     included, and the whole new version (new_version) when the request's
     context says so, sent to the model; kind "writing" asks instead whether
     their new text reads as written by an AI, kind "citations" checks the
-    citations they added. A file reviewed alone (Comparison.single) is sent
-    whole, for a review (kind "review"), or, with kind "writing" or
-    "citations", to ask the other question of it whole."""
+    citations they added."""
     documents = any(f.old_data or f.new_data for f in comparison.files)
-    if comparison.single:
-        return assess(
-            "",
-            comparison.repo_name,
-            request,
-            document=new_version(comparison),
-            documents=documents,
-            kind=kind if kind in ("writing", "citations") else "review",
-            single=True,
-            report=report,
-        )
     return assess(
         unified(comparison, 0, "wdiff"),
         comparison.repo_name,

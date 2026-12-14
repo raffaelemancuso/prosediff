@@ -47,12 +47,12 @@ def _sha256(path: Path) -> str:
 
 def fingerprints(run: Run) -> dict[str, str]:
     """The SHA-256 of each file the run reads, by its absolute path, to tell
-    whether it changed since: the two files compared or the one reviewed;
+    whether it changed since: the two files compared;
     each file of two folders compared (as include picks them); and the
     other files sent to the AI as context. Not a repository's: a commit
     does not change."""
     files: list[Path] = []
-    if run.mode in ("files", "review"):
+    if run.mode == "files":
         files += [Path(p) for p in (run.old, run.new) if p]
     elif run.mode == "folders":
         from prosediff.sources import read_side
@@ -145,6 +145,11 @@ def _assessment(values: dict | None) -> Assessment | None:
 
 
 def _run(values: dict) -> Run:
+    if values.get("mode") not in ("git", "files", "folders"):  # an earlier prosediff's review
+        raise SavedError(
+            "it is the review of one file by the AI, which prosediff no longer makes: "
+            "only the assessment of changes is kept"
+        )
     o = values.get("options") or {}
     options = Options(
         **{

@@ -466,13 +466,6 @@ class Comparison:
     # The absolute path of the repository compared; "" for files and folders
     # outside git, whose absolute paths are base.hexsha and target.hexsha.
     location: str = ""
-    # One file alone, to review, not two versions compared (review_file):
-    # its lines are all unchanged rows of the new side, base and target the
-    # same file.
-    single: bool = False
-    # One file reviewed, compared with itself as the AI's fixes leave it
-    # (review_diff): base the file, target the file fixed.
-    reviewed: bool = False
     # The options it was made with (None: the defaults).
     options: "Options | None" = None
 
@@ -490,20 +483,19 @@ class Comparison:
             out.append(f"tracked changes {changes[o.docx_changes]}")
             if o.comments == "markers":
                 out.append(f"resolved comments {'left out' if o.skip_resolved else 'shown'}")
-        if not self.single:
-            for f in self.files:
-                unit = ("sentence" if o.by_sentence else "paragraph") if f.markdown else "line"
-                n = context_for(o.context, f.markdown)
-                shown = (
-                    f"every {unit} shown"
-                    if n is None
-                    else f"{n} unchanged {unit}{'' if n == 1 else 's'} around each change"
-                )
-                if not f.binary and shown not in out:
-                    out.append(shown)
-            out.append(f"moved passages {'looked for' if o.move_passages else 'not looked for'}")
-            if o.ignore_whitespace:
-                out.append("whitespace ignored")
+        for f in self.files:
+            unit = ("sentence" if o.by_sentence else "paragraph") if f.markdown else "line"
+            n = context_for(o.context, f.markdown)
+            shown = (
+                f"every {unit} shown"
+                if n is None
+                else f"{n} unchanged {unit}{'' if n == 1 else 's'} around each change"
+            )
+            if not f.binary and shown not in out:
+                out.append(shown)
+        out.append(f"moved passages {'looked for' if o.move_passages else 'not looked for'}")
+        if o.ignore_whitespace:
+            out.append("whitespace ignored")
         return out
 
     @property
@@ -2514,25 +2506,9 @@ def _check_documents(entries: list[tuple[FileDiff, bytes, bytes]]) -> None:
             )
 
 
-def single_row(row: Row) -> Row:
-    """A row of a file reviewed alone: the new side of an added line, shown
-    as unchanged."""
-    return Row(
-        "equal",
-        right_no=row.right_no,
-        right=row.right,
-        right_label=row.right_label,
-        right_lang=row.right_lang,
-        text=row.text,
-        anchor=row.anchor,
-    )
-
-
 def build_files(
     entries: list[tuple[FileDiff, bytes, bytes]],
     options: Options = DEFAULT_OPTIONS,
-    single: bool = False,
-    edit_new: Callable[[list[str]], list[str]] | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> tuple[list[FileDiff], list[CommentEntry]]:
     """Fill in the rows of every file; returns the files, by path, and the
@@ -2542,10 +2518,7 @@ def build_files(
     Word and OpenDocument texts are read into paragraphs of styled text
     (prosediff.word, prosediff.odt, prosediff.document), compared as lines
     that carry their styles, languages and kinds; a document that cannot be
-    read is listed as a binary file, with the reason. single: each file is
-    reviewed alone, its old side empty: its lines are unchanged rows and
-    its comments neither added nor removed (review_file). edit_new, given,
-    makes the new side's lines, as read, into others (review_diff).
+    read is listed as a binary file, with the reason.
     """
     if options.language == DOCUMENT:
         _check_documents(entries)
@@ -2646,8 +2619,6 @@ def build_files(
         fd.markdown = fd.markdown or fd.path.lower().endswith(".md")
         old_lines, old_encoding = side_lines(fd, old_bytes, old_doc)
         new_lines, new_encoding = side_lines(fd, new_bytes, new_doc)
-        if edit_new is not None:
-            new_lines = edit_new(new_lines)
         if read_as := " and ".join(dict.fromkeys(e for e in (old_encoding, new_encoding) if e)):
             fd.note = "; ".join(filter(None, (fd.note, f"read as {read_as}")))
         old_labels = new_labels = None
@@ -2705,9 +2676,6 @@ def build_files(
         )
         footnotes.reset_tooltips(token)
         fd.mixed_languages = set_row_languages(fd.rows, old, new, fd.language)
-        if single:
-            fd.rows = [single_row(r) for r in fd.rows]
-            fd.additions = fd.deletions = 0
         if fn is not None and (fn.old or fn.new):
             for view in row_views(fd.rows):
                 view.left = footnotes.restore(view.left, fn.old)
@@ -2716,11 +2684,6 @@ def build_files(
     panel: list[CommentEntry] = []
     if len(comments):
         for fd, old, new, *_ in texts:
-            if single:  # the file's own comments: neither added nor removed
-                panel += comment_entries(fd, new, new, comments)
-                for view in row_views(fd.rows):
-                    view.right = show_comments(view.right, comments)
-                continue
             panel += comment_entries(fd, old, new, comments)
             # added since the base: only the new side has them
             added = frozenset(placeholders_of(new) - placeholders_of(old))
@@ -3081,66 +3044,5 @@ def compare_paths(
         target=_side_revision(new),
         files=files,
         comments=panel,
-        options=options,
-    )
-
-
-def _one_file(path: str | Path) -> tuple[Path, bytes]:
-    """The one file a review reads, and its bytes; SourceError when there is
-    no such file."""
-    path = Path(path)
-    if not path.is_file():
-        raise SourceError(f"no such file: {path}")
-    return path, path.read_bytes()
-
-
-def review_diff(
-    path: str | Path,
-    edit: Callable[[list[str]], list[str]],
-    options: Options = DEFAULT_OPTIONS,
-) -> Comparison:
-    """One file reviewed, compared with itself as edit leaves its lines (the
-    AI's fixes, prosediff.aidocs.with_fixes), paragraph by paragraph as
-    review_file reads it: base the file, target the file fixed."""
-    options = replace(options.checked(), by_sentence=False)
-    path, data = _one_file(path)
-    fd = FileDiff("modified", path.name, path.name)
-    files, panel = build_files([(fd, data, data)], options, edit_new=edit)
-    side = _side_revision(path)
-    fixed = Revision(
-        hexsha=f"{side.hexsha}, with the AI's fixes",
-        short="with AI fixes",
-        subject="the AI's fixes applied",
-        author="",
-        date="",
-    )
-    return Comparison(
-        repo_name=path.name,
-        base=replace(side, short="original"),
-        target=fixed,
-        files=files,
-        comments=panel,
-        reviewed=True,
-        options=options,
-    )
-
-
-def review_file(path: str | Path, options: Options = DEFAULT_OPTIONS) -> Comparison:
-    """One file alone, read as a comparison reads it, for an AI to review
-    (prosediff.assess): its lines, paragraph by paragraph, all shown, its
-    comments its own. A Comparison whose one file has no old side (single),
-    base and target both the file."""
-    options = replace(options.checked(), by_sentence=False, context=None)
-    path, data = _one_file(path)
-    fd = FileDiff("reviewed", None, path.name)
-    files, panel = build_files([(fd, b"", data)], options, single=True)
-    side = _side_revision(path)
-    return Comparison(
-        repo_name=path.name,
-        base=side,
-        target=side,
-        files=files,
-        comments=panel,
-        single=True,
         options=options,
     )

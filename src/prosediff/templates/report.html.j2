@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% if c.single %}{{ c.repo_name }}: review{% else %}{{ c.repo_name }}: {{ c.base.short }}..{{ c.target.short }}{% endif %}</title>
+<title>{{ c.repo_name }}: {{ c.base.short }}..{{ c.target.short }}</title>
 <style>
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de;
@@ -90,10 +90,6 @@ td.notes { position: relative; border-left: 1px solid var(--border); padding: 0;
   border-radius: 8px; background: var(--bg); color: var(--fg); cursor: pointer; }
 .card:last-child { margin-bottom: 0; }
 .card.problem { border-color: color-mix(in srgb, var(--current) 45%, var(--border)); }
-/* a problem whose fix is applied (the version with the AI's fixes holds it) */
-.card.problem.applied { border-color: color-mix(in srgb, var(--add) 55%, var(--border));
-  background: color-mix(in srgb, var(--ins-line) 45%, var(--bg)); }
-.card .applied-note { display: block; margin-top: 4px; color: var(--add); font-size: 13px; }
 /* a problem that comes with a fix: its tag, its words, its button */
 .card .fix-chip { font-size: 11px; font-weight: 600; color: var(--add);
   border: 1px solid color-mix(in srgb, var(--add) 50%, transparent); border-radius: 8px;
@@ -103,10 +99,6 @@ td.notes { position: relative; border-left: 1px solid var(--border); padding: 0;
   color: var(--link); background: none; border: 1px solid var(--border); border-radius: 4px;
   cursor: pointer; }
 .card .foot .fix-toggle:hover { background: var(--panel); }
-.card.problem.unfixed .applied-note { color: var(--muted); }
-/* a fix undone: the original words in its place, the passage's marks plain */
-.fix-out[hidden], .fix-orig[hidden] { display: none; }
-.fix-undone del, .fix-undone ins { background: none; }
 .card .keep input:disabled + span, .card .keep:has(input:disabled) { opacity: .5; cursor: default; }
 .card.active { border-color: var(--current); box-shadow: 0 0 0 2px var(--current); }
 .card .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
@@ -644,7 +636,7 @@ body.unified tr.skip td, body.unified tr.hunk td { grid-column: 1 / -1; }
   .stack { position: static; margin: 4px 8px 8px; }
   table.notes-on td.notes:empty { display: none; }
   table.notes-on tr.skip td, table.notes-on tr.hunk td { grid-column: 1 / -1; }
-  body.unified table.notes-on tr, table.single.notes-on tr { grid-template-columns: 4em 1fr; }
+  body.unified table.notes-on tr { grid-template-columns: 4em 1fr; }
   body.unified table.notes-on td.notes { grid-column: 1 / -1; grid-row: auto; }
   :root { --review-w: 240px; }
 }
@@ -717,15 +709,14 @@ thead.print, .print-note { display: none; }
 {{ flag_css }}
 </style>
 </head>
-<body{% if c.single %} class="single"{% endif %}>
+<body>
 {# every check's marks, in one assessment (render.with_checks) #}
 {% set marks = marked and marked.annotations and not marked.error %}
 <div class="toolbar" role="toolbar" aria-label="Changes and views">
-  {% if c.single %}<span class="bar-title" title="{{ c.target.hexsha }}">{{ c.target.short }}</span>
-  {% else %}<span class="bar-title" title="{{ c.base.short }} → {{ c.target.short }}">{{ c.base.short }} → {{ c.target.short }}</span>{% endif %}
+  <span class="bar-title" title="{{ c.base.short }} → {{ c.target.short }}">{{ c.base.short }} → {{ c.target.short }}</span>
   {% if checks %}<button type="button" class="verdict-button" data-drawer="assessment" aria-expanded="false" aria-controls="assessment" title="The AI's checks: {% for k in checks %}{{ k.title }}{% if k.a.error %} (failed){% elif k.a.verdict %}: {{ k.a.verdict | capitalize }}{% endif %}{{ "; " if not loop.last }}{% endfor %}. Click for what it found">{% for k in checks %}<span class="verdict verdict-{{ "failed" if k.a.error else k.a.verdict or "none" }}">{% if checks | length > 1 and k.id != "assessment" %}<span class="vlabel">{{ k.title }}</span> {% endif %}{{ "failed" if k.a.error else (k.a.verdict | capitalize) or "…" }}</span>{% endfor %}<span class="role">{{ "AI checks" if checks | length > 1 else "AI " ~ checks[0].title | lower if checks[0].id == "assessment" else "AI" }}</span></button>{% endif %}
   <span class="spacer"></span>
-  <span class="group" role="group" aria-label="Changes"{% if c.single %} hidden{% endif %}>
+  <span class="group" role="group" aria-label="Changes">
   <button type="button" data-nav="-1" title="Previous change (p)" aria-label="Previous change">◀</button>
   <span class="counter" aria-live="polite" title="{{ c.change_count | counted("change") }}">{{ c.change_count | comma }}</span>
   <button type="button" data-nav="1" title="Next change (n)" aria-label="Next change">▶</button></span>
@@ -759,9 +750,9 @@ thead.print, .print-note { display: none; }
     <button type="button" class="menu-button" aria-haspopup="true" aria-expanded="false" aria-controls="view-menu">View<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
     <div class="menu-panel" id="view-menu" role="group" aria-label="Views" hidden>
       {% if alt %}<button type="button" class="icon split-switch" data-split-switch aria-pressed="false" aria-label="Compared paragraph by paragraph" title="Paragraphs: shown compared paragraph by paragraph; switch to sentence by sentence (s)"><svg class="paragraphs" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h10M2 6.3h12M2 9.7h12M2 13h7"/></svg><svg class="sentences" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h10"/><circle cx="14" cy="8" r="1.4" class="fill"/></svg><span class="label">Compared by <span class="split-name">Paragraphs</span></span><kbd aria-hidden="true">s</kbd></button>{% endif %}
-      {% if not c.single %}<button type="button" class="icon" data-toggle="movelinks" aria-pressed="false" aria-label="Lines between moves" title="Lines between moves: a line from each moved paragraph, and each moved passage, to where it went (l)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5c6 0 6 9 12 9"/><circle cx="2" cy="3.5" r="1.5" class="fill"/><circle cx="14" cy="12.5" r="1.5" class="fill"/></svg><span class="label">Lines between moves</span><kbd aria-hidden="true">l</kbd></button>{% endif %}
+      <button type="button" class="icon" data-toggle="movelinks" aria-pressed="false" aria-label="Lines between moves" title="Lines between moves: a line from each moved paragraph, and each moved passage, to where it went (l)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5c6 0 6 9 12 9"/><circle cx="2" cy="3.5" r="1.5" class="fill"/><circle cx="14" cy="12.5" r="1.5" class="fill"/></svg><span class="label">Lines between moves</span><kbd aria-hidden="true">l</kbd></button>
       {% if c.counts.moved_passages or (alt and alt.counts.moved_passages) %}<button type="button" class="icon" data-toggle="passages" aria-pressed="false" aria-label="Moved passages" title="Moved passages: words moved within a paragraph or sentence, or between two, shown as moved; off, as removed and added in place (v)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3h13M1.5 13h13"/><rect x="1.5" y="6" width="6" height="4" rx="1" class="fill soft"/><path d="M9 8h5.5M12.5 6l2 2-2 2"/></svg><span class="label">Moved passages</span><kbd aria-hidden="true">v</kbd></button>{% endif %}
-      {% if not c.single %}<button type="button" class="icon" data-toggle="unified" aria-pressed="false" aria-label="One column" title="One column: old line above new line (u)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="1.5" width="9" height="13" rx="1.5"/><path d="M5.5 5h5M5.5 8h5M5.5 11h5"/></svg><span class="label">One column</span><kbd aria-hidden="true">u</kbd></button>{% endif %}
+      <button type="button" class="icon" data-toggle="unified" aria-pressed="false" aria-label="One column" title="One column: old line above new line (u)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="1.5" width="9" height="13" rx="1.5"/><path d="M5.5 5h5M5.5 8h5M5.5 11h5"/></svg><span class="label">One column</span><kbd aria-hidden="true">u</kbd></button>
       <hr>
       <button type="button" class="icon" data-toggle="formatted" aria-pressed="false" aria-label="Formatted" title="Formatted: Markdown shown formatted instead of raw (f)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 5 3l3.5 10M2.7 9.6h4.6"/><path d="M10 13V7.5h2.6a1.6 1.6 0 0 1 0 3.2H10m0 0h3a1.2 1.2 0 0 1 0 2.3h-3"/></svg><span class="label">Formatted</span><kbd aria-hidden="true">f</kbd></button>
       <button type="button" class="icon" data-toggle="numbered" aria-pressed="true" aria-label="Heading numbers" title="Heading numbers: each heading numbered as an outline, 1., 1.1., 2., counted over the whole file (#)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4h2v-2.5L2.3 2.3M1.6 9.2c0-.9 1.8-.9 1.8 0 0 .8-1.8 1.4-1.8 2.3h1.9M6.5 3h8M6.5 8h8M8.5 13h6"/></svg><span class="label">Heading numbers</span><kbd aria-hidden="true">#</kbd></button>
@@ -807,7 +798,7 @@ thead.print, .print-note { display: none; }
 {{ r.subject }}{% if r.author or r.date %} <span class="role">— {{ r.author }}{% if r.author and r.date %}, {% endif %}{{ r.date }}</span>{% endif %}
 {%- endmacro %}
 <div class="revisions">
-  {% for label, r in ((("Reviewed", c.target),) if c.single else (("Original", c.base), ("With AI fixes", c.target)) if c.reviewed else (("Base (older)", c.base), ("Target (newer)", c.target))) %}
+  {% for label, r in (("Base (older)", c.base), ("Target (newer)", c.target)) %}
   <span class="role">{{ label }}</span>
   <code title="{{ r.hexsha }}">{{ r.short }}</code>
   <span>{{ side(r) }}</span>
@@ -899,11 +890,6 @@ thead.print, .print-note { display: none; }
 {% else %}
 {% set n, y = c.counts, c.without_passages %}
 {% set prose = unit_of(c.files, split) != "line" %}
-{% if c.single %}
-<div class="summary">
-  <p class="units"><span><b>Reviewed whole:</b> {{ c.files[0].rows | length | counted(unit_of(c.files, split) | string) }}, no other version compared</span></p>
-</div>
-{% else %}
 <div class="summary">
   {% if prose or n.changed_lines or n.inserted_lines or n.deleted_lines or n.moved or n.moved_passages %}
   <p class="units">{% if prose %}{{ view_label(split, other) }}{% endif %}
@@ -930,7 +916,6 @@ thead.print, .print-note { display: none; }
   <p class="fold-buttons">{{ unchanged_buttons }}</p>
   {% endif %}
 </div>
-{% endif %}
 {% if c.settings %}<p class="summary settings"><b>Settings:</b> {{ c.settings | join(" · ") }}</p>{% endif %}
 {% endif %}
 
@@ -954,7 +939,7 @@ thead.print, .print-note { display: none; }
   <summary>
     <span class="path">{% if f.change == "renamed" %}{{ f.old_path }} → {% endif %}{% call opened(links.file(f)) %}{{ f.path }}{% endcall %}</span>
     <span class="role">{{ f.change }}</span>
-    {% if not f.binary and not c.single %}<span>{{ counts(f, u) }}</span>{% endif %}
+    {% if not f.binary %}<span>{{ counts(f, u) }}</span>{% endif %}
     {% if f.formatted_rows %}<span class="fmt-count">formatting changed in {{ f.formatted_rows | counted(u) }}</span>{% endif %}
     {% if f.note %}<span class="file-note">{{ f.note }}</span>{% endif %}
     {% if f.language and not f.mixed_languages %}{{ flag(f.language, file_language_note(f.language, f.language_source) ~ "; its sentences are split and its lines hyphenated by it") }}{% endif %}
@@ -967,21 +952,7 @@ thead.print, .print-note { display: none; }
   {% elif f.binary %}
   <div class="note">Binary file, not shown.</div>
   {% elif not f.rows %}
-  <div class="note">{% if c.single %}No text.{% else %}Content unchanged{% if f.change == "renamed" %} (renamed only){% endif %}.{% endif %}</div>
-  {% elif c.single %}
-  <table class="single{% if f.markdown %} prose{% endif %}{% if notes %} notes-on{% endif %}"{% if f.language %} lang="{{ f.language }}"{% endif %}>
-    <caption class="sr" lang="en">{{ f.path }}{% if notes %}, comments and problems beside it{% endif %}</caption>
-    <colgroup><col class="no"><col>{% if notes %}<col class="notes">{% endif %}</colgroup>
-    <thead class="print" aria-hidden="true" lang="en"><tr>
-      <th colspan="2"><span class="path">{% call opened(links.file(f, "right")) %}{{ f.path }}{% endcall %}</span></th>
-      {% if notes %}<th>Comments and problems</th>{% endif %}
-    </tr></thead>
-    <tbody>
-    {% for r in f.rows %}
-    <tr class="equal"{% if r.anchor %} id="{{ r.anchor }}"{% endif %}>{{ cells(f, r, "right") }}{% if notes %}<td class="notes"></td>{% endif %}</tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  <div class="note">Content unchanged{% if f.change == "renamed" %} (renamed only){% endif %}.</div>
   {% else %}
   <table class="{% if f.markdown %}prose{% endif %}{% if notes %} notes-on{% endif %}"{% if f.language %} lang="{{ f.language }}"{% endif %}>
     <caption class="sr" lang="en">Changes in {{ f.path }}: old version on the left, new version on the right{% if notes %}, comments and problems beside them{% endif %}</caption>
@@ -1505,8 +1476,7 @@ thead.print, .print-note { display: none; }
   // Not the document's text: what screen readers and paper alone get, and
   // the marks put in it (a comment's marker and the end of its words, a
   // problem's badge).
-  // (.fix-orig: the original words put back beside a fix undone, setFix)
-  var NOT_TEXT = ".sr, .print-note, .comment, .comment-end, .sign, .ai-mark, .fix-orig";
+  var NOT_TEXT = ".sr, .print-note, .comment, .comment-end, .sign, .ai-mark";
   // The ranges, their start and end kept, without what is not text between
   // them (NOT_TEXT): a comment anchored to words a problem was also marked
   // on highlights those words, not the problem's badge before them.
@@ -1569,9 +1539,7 @@ thead.print, .print-note { display: none; }
   function pinNote(mark) {
     var note = aiNotes[Number(mark.dataset.note)];
     var range = note && note.ranges[note.marks.indexOf(mark)];
-    // its fix's words too, in the version with the AI's fixes (searchFixes)
-    var fixes = (note && note.fixRanges) || [];
-    pin(mark, range ? [range].concat(fixes) : fixes, null);
+    pin(mark, range ? [range] : [], null);
   }
   function pinMark(mark) {
     if (!mark) return;
@@ -1598,10 +1566,7 @@ thead.print, .print-note { display: none; }
   // match whatever the hyphenation, the spacing, straight or curly quotes,
   // and the comment markers among them. aiOrder: the notes' indices in
   // reading order; each note's num, its number in that order.
-  var aiNotes = [], aiOrder = [], findAgain = function () {}, searchFixes = function () {};
-  // a review shown as the file beside the file with the AI's fixes: a
-  // problem marked on the original's side has its fix applied
-  var FIXES_SHOWN = {{ c.reviewed | tojson }};
+  var aiNotes = [], aiOrder = [], findAgain = function () {};
   (function () {
     var data = document.getElementById("ai-notes-data");
     if (!data) return;
@@ -1704,31 +1669,6 @@ thead.print, .print-note { display: none; }
         var note = aiNotes[k];
         if (note.marks && ranges.length === note.marks.length) note.ranges = ranges;
       });
-      searchFixes();
-    };
-    // In a review beside the file with the AI's fixes, each fix applied (a
-    // problem marked on the original's side, with a replacement): its words
-    // in the version on the right, highlighted with the passage when the
-    // problem is pinned (fixRanges).
-    searchFixes = function () {
-      if (!FIXES_SHOWN) return;
-      var roots = document.querySelectorAll(".split");
-      if (!roots.length) roots = [document];
-      aiNotes.forEach(function (note) { note.fixRanges = []; });
-      Array.prototype.forEach.call(roots, function (root) {
-        VERSIONS.forEach(function (skip) {
-          var right = sideText(root, "right", skip);
-          aiNotes.forEach(function (note) {
-            if (note.side !== "old" || !note.replacement) return;
-            var range = rangeOf(right, { start: note.replacement });
-            if (!range) return;
-            var same = note.fixRanges.some(function (r) {
-              return r.startContainer === range.startContainer && r.startOffset === range.startOffset;
-            });
-            if (!same) note.fixRanges.push(range);
-          });
-        });
-      });
     };
     // Numbered in reading order: by where each passage starts in the text,
     // row by row, the old side of a row before its new; those found
@@ -1757,7 +1697,6 @@ thead.print, .print-note { display: none; }
         return mark;
       });
     });
-    searchFixes();  // once the badges are in: they are no text
   })();
   // A problem's badge in the view shown; null when its words were not
   // found there.
@@ -1836,7 +1775,7 @@ thead.print, .print-note { display: none; }
     box.dataset.note = k;
     var out = typeof leftOut === "object" && leftOut && leftOut[k];
     box.checked = typeof resolvedNotes === "object" && resolvedNotes
-      ? !!resolvedNotes[k] : fixApplied(note);
+      ? !!resolvedNotes[k] : false;
     box.disabled = !!out;
     box.title = "Its comment marked resolved in the documents to download";
     box.setAttribute("aria-label", "Problem " + note.num + " resolved in the downloaded documents");
@@ -1844,18 +1783,13 @@ thead.print, .print-note { display: none; }
     label.appendChild(document.createTextNode("Resolved"));
     return label;
   }
-  // Whether a problem's fix is applied: in a review shown beside the file
-  // with the AI's fixes, the problems marked on the original's side.
-  function fixApplied(note) {
-    return !!(FIXES_SHOWN && note.side === "old" && note.replacement);
-  }
-  // The problems whose fix is undone (setFix), by index: the page shows the
-  // original words in its place, and the documents leave it out.
+  // The problems whose fix is undone (setFix), by index: the documents
+  // leave it out.
   var unfixed = {};
   // What a mark of each check is called on its card (assess.CHECK_LABELS).
   var CHECK_NAMES = { writing: "AI writing", citations: "Citation check" };
-  // Whether problem k has a fix to make or undo: applied on the page
-  // (fixApplied), or a tracked change of its own in a document to download.
+  // Whether problem k has a fix to make or undo: a tracked change of its own
+  // in a document to download.
   var docFixes = null;
   function hasFix(k) {
     if (docFixes === null) {
@@ -1867,31 +1801,29 @@ thead.print, .print-note { display: none; }
         });
       });
     }
-    return !!docFixes[k] || fixApplied(aiNotes[k]);
+    return !!docFixes[k];
   }
   // A fix's button: what clicking it does.
   function showFix(button, made) {
     button.textContent = made ? "↶ Undo fix" : "↷ Redo fix";
     button.title = made
-      ? "Undo the fix: the original words back on the page, and the fix left out of the documents to download (the comment stays)"
-      : "Make the fix again, on the page and in the documents to download";
+      ? "Undo the fix: the fix left out of the documents to download (the comment stays)"
+      : "Make the fix again in the documents to download";
     button.setAttribute("aria-pressed", made ? "false" : "true");
   }
   function card(m) {
     var c = el("article", "card"), head = el("div", "head"), button = el("button", "go");
-    var body = el("div", "body"), applied = null, foot = null;
+    var body = el("div", "body"), foot = null;
     button.type = "button";
     if (m.classList.contains("ai-mark")) {
       var note = aiNotes[Number(m.dataset.note)];
       c.classList.add("problem");
       c.dataset.note = m.dataset.note;
       button.appendChild(el("span", "chip", "⚠ Problem " + note.num));
-      // comparing, "old version" for text only it has; in a review beside
-      // the file with the AI's fixes, the side says only whether the fix is
-      // applied, which the card says itself
+      // "old version" for text only it has
       button.appendChild(el("span", "when",
         note.check ? CHECK_NAMES[note.check] || "AI" :
-        note.side === "old" && !FIXES_SHOWN ? "AI, old version" : "AI"));
+        note.side === "old" ? "AI, old version" : "AI"));
       // a problem that comes with a fix (the passage rewritten) says so
       if (note.replacement) button.appendChild(el("span", "fix-chip", "Fix"));
       if (document.querySelector("script.ai-document")) {
@@ -1899,7 +1831,7 @@ thead.print, .print-note { display: none; }
         foot.appendChild(keepBox(m.dataset.note, note));
         foot.appendChild(resolveBox(m.dataset.note, note));
       }
-      // its fix made or undone, on the page and in the documents (setFix)
+      // its fix made or undone in the documents (setFix)
       if (hasFix(m.dataset.note)) {
         foot = foot || el("div", "foot");
         var undo = el("button", "fix-toggle");
@@ -1907,11 +1839,6 @@ thead.print, .print-note { display: none; }
         undo.dataset.note = m.dataset.note;
         foot.appendChild(undo);
         showFix(undo, !unfixed[m.dataset.note]);
-      }
-      if (fixApplied(note)) {
-        c.classList.add("applied");
-        // after the text, not in it: never cut off with it
-        applied = el("span", "applied-note", "✓ Fix already applied: the version with AI fixes has it.");
       }
       body.appendChild(el("span", "line", note.problem));
       if (note.solution) {
@@ -1951,7 +1878,6 @@ thead.print, .print-note { display: none; }
     more.hidden = true;
     more.setAttribute("aria-expanded", "false");
     c.appendChild(more);
-    if (applied) c.appendChild(applied);
     if (foot) c.appendChild(foot);
     return c;
   }
@@ -2206,12 +2132,8 @@ thead.print, .print-note { display: none; }
     applyFilter();
     choicesChanged();
   }
-  // The problems whose comments are marked resolved in the documents: at
-  // first, those whose fix is applied.
+  // The problems whose comments are marked resolved in the documents.
   var resolvedNotes = {};
-  aiNotes.forEach(function (note, k) {
-    if (fixApplied(note)) resolvedNotes[k] = true;
-  });
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t.classList) return;
@@ -2227,9 +2149,8 @@ thead.print, .print-note { display: none; }
     applyFilter();
     choicesChanged();
   }
-  // The problems whose fix is already applied: in the documents, those with
-  // tracked changes of their own (the version with the AI's fixes); in the
-  // report, those fixApplied names.
+  // The problems whose fix is already applied: those with tracked changes of
+  // their own in the documents (the version with the AI's fixes).
   var fixedInDocuments = {};
   document.querySelectorAll("script.ai-document").forEach(function (holder) {
     var notes = JSON.parse(holder.dataset.spec).notes || {};
@@ -2238,81 +2159,17 @@ thead.print, .print-note { display: none; }
     });
   });
   function fixDone(k) {
-    return (!!fixedInDocuments[k] || fixApplied(aiNotes[k])) && !unfixed[k];
+    return !!fixedInDocuments[k] && !unfixed[k];
   }
-  // A problem's fix made (on) or undone: on the page, in a review beside
-  // the file with the AI's fixes, the version on the right shows its words
-  // or the original's in their place, and the passage on the left loses its
-  // change marks while undone; in the documents to download, its tracked
-  // change kept or left out (download). Its cards and buttons say which.
+  // A problem's fix made (on) or undone: in the documents to download, its
+  // tracked change kept or left out (download). Its cards and buttons say which.
   function setFix(k, on) {
     if (on) delete unfixed[k]; else unfixed[k] = true;
-    pageFix(k, on);
-    var made = "✓ Fix already applied: the version with AI fixes has it.";
-    var undone = "↶ Fix undone: the version on the right shows the original words, " +
-      "and the documents to download leave the fix out.";
-    document.querySelectorAll('.card.problem[data-note="' + k + '"]').forEach(function (c) {
-      var note = c.querySelector(".applied-note");
-      if (note) {
-        c.classList.toggle("applied", on);
-        c.classList.toggle("unfixed", !on);
-        note.textContent = on ? made : undone;
-      } else {
-        c.classList.toggle("unfixed", !on);
-      }
-    });
     document.querySelectorAll('.fix-toggle[data-note="' + k + '"]').forEach(function (b) {
       showFix(b, on);
     });
     applyFilter();
     choicesChanged();
-  }
-  // The words of a range with their formatting (headings, emphasis), without
-  // what is not text (NOT_TEXT) and its change marks unwrapped: the original
-  // words put back for a fix undone.
-  function rangeWords(range) {
-    var bits = range.cloneContents();
-    Array.prototype.forEach.call(bits.querySelectorAll(NOT_TEXT), function (e) {
-      e.parentNode.removeChild(e);
-    });
-    Array.prototype.forEach.call(bits.querySelectorAll("del, ins"), function (e) {
-      while (e.firstChild) e.parentNode.insertBefore(e.firstChild, e);
-      e.parentNode.removeChild(e);
-    });
-    return bits;
-  }
-  // The page's side of setFix: the first time, the fix's words wrapped
-  // (.fix-out), the original words put beside them hidden (.fix-orig), the
-  // passage on the left wrapped (.fix-src), and the passages found again
-  // where the wrapping moved them; then which shows.
-  function pageFix(k, on) {
-    var note = aiNotes[k];
-    if (!fixApplied(note) || !note.fixRanges || !note.fixRanges.length) return;
-    if (!note.fixSpans) {
-      var original = note.ranges && note.ranges[0] ? rangeWords(note.ranges[0]) : null;
-      note.fixSpans = note.fixRanges.map(function (r) {
-        var out = el("span", "fix-out"), orig = el("span", "fix-orig");
-        if (original) orig.appendChild(original.cloneNode(true));
-        out.appendChild(r.extractContents());
-        r.insertNode(out);
-        orig.hidden = true;
-        out.parentNode.insertBefore(orig, out.nextSibling);
-        return { out: out, orig: orig };
-      });
-      note.srcSpans = (note.ranges || []).map(function (r) {
-        var src = el("span", "fix-src");
-        src.appendChild(r.extractContents());
-        r.insertNode(src);
-        return src;
-      });
-      findAgain();
-    }
-    note.fixSpans.forEach(function (p) {
-      p.out.hidden = !on;
-      p.orig.hidden = on;
-    });
-    note.srcSpans.forEach(function (s) { s.classList.toggle("fix-undone", !on); });
-    document.dispatchEvent(new Event("prosediff-layout"));  // rows' heights may change
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".fix-toggle");
@@ -3147,7 +3004,6 @@ thead.print, .print-note { display: none; }
     var cols = table.querySelectorAll(":scope > colgroup > col");
     var notes = table.querySelector("col.notes");
     if (notes) notes.style.width = widths.notes ? widths.notes + "px" : "";
-    // a file reviewed alone has one side: nothing to share out
     if (cols.length < 4) return;
     if (widths.share === null) { cols[1].style.width = ""; return; }
     var text = table.clientWidth - 2 * gutterOf(table) - notesOf(table);

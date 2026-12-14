@@ -1,7 +1,6 @@
 """Command line: prosediff --git REPO BASE [TARGET], prosediff --files OLD NEW,
-or prosediff --folders OLD NEW; prosediff --review FILE, for an AI to review
-one file alone; prosediff --setup-git and --to-markdown for git's own
-commands."""
+or prosediff --folders OLD NEW; prosediff --setup-git and --to-markdown for
+git's own commands."""
 
 import argparse
 import sys
@@ -64,7 +63,6 @@ from prosediff.sources import (
     SourceError,
     document_to_markdown,
     page_of,
-    review_page,
 )
 from prosediff.tracked import TRACKED_FORMATS, check_paths
 
@@ -86,15 +84,14 @@ def build_parser() -> argparse.ArgumentParser:
         "unified diff of them (--format diff).",
         epilog="Examples: prosediff --git . HEAD~1 HEAD; prosediff --git . HEAD --untracked; "
         "prosediff --files draft_v1.docx draft_v2.docx --open; "
-        "prosediff --folders submitted revised; prosediff --review paper.docx --assess claude; "
-        "prosediff --setup-git",
+        "prosediff --folders submitted revised; prosediff --setup-git",
     )
     ap.add_argument(
         "repo",
         nargs="?",
         metavar="REPO|OLD",
         help="with --git, the repository (or any folder inside it); with --files or "
-        "--folders, the old file or folder; with --review, the file",
+        "--folders, the old file or folder",
     )
     ap.add_argument(
         "base",
@@ -149,13 +146,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="with --rerun, show an error in a window too, not only on stderr (for a "
         "context menu, whose console closes)",
-    )
-    modes.add_argument(
-        "--review",
-        action="store_true",
-        help="no comparison: one FILE alone, reviewed whole by the AI --assess names, in "
-        "an HTML report of its assessment, the problems it marked in the text and, for a "
-        "Word or OpenDocument file, the file with its comments and fixes to download",
     )
     ap.add_argument(
         "--include",
@@ -427,7 +417,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--assess-writing-prompt",
         metavar="TEXT",
         help="the same for --assess-ai-writing: a prompt in place of prosediff's own for "
-        "whether the new text (with --review, the file) reads as written by an AI, or a "
+        "whether the new text reads as written by an AI, or a "
         "file holding it",
     )
     ai_group.add_argument(
@@ -447,8 +437,8 @@ def build_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         default=True,
         help="let the AI edit the text: propose each fix as a rewording of the passage, "
-        "applied as a tracked change in the documents and, reviewing one file, shown as a "
-        "diff (default: on); --no-assess-edits: it only marks the problems and says what "
+        "applied as a tracked change in the documents "
+        "(default: on); --no-assess-edits: it only marks the problems and says what "
         "to do",
     )
     ai_group.add_argument(
@@ -481,17 +471,17 @@ def build_parser() -> argparse.ArgumentParser:
     ai_group.add_argument(
         "--assess-citations",
         action="store_true",
-        help="also have the AI check, apart, the citations the changes added (with --review, "
-        "every citation of the file): whether the reference list holds each, whether it fits "
-        "what it is cited for as far as the AI knows the source, whether it looks mistaken or "
-        "invented; each marked in the text. From what the AI knows of the sources, not their "
+        help="also have the AI check, apart, the citations the changes added: "
+        "whether the reference list holds each, whether it fits what it is cited for as "
+        "far as the AI knows the source, whether it looks mistaken or invented; "
+        "each marked in the text. From what the AI knows of the sources, not their "
         "text: check them against the sources",
     )
     ai_group.add_argument(
         "--assess-general",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="the AI's general assessment of the changes (with --review, of the file) "
+        help="the AI's general assessment of the changes "
         "(default: on); --no-assess-general leaves only the other checks asked for "
         "(--assess-ai-writing, --assess-citations)",
     )
@@ -499,8 +489,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--assess-mark-ai-writing",
         action="store_true",
         help="with --assess-ai-writing, have that same assessment also mark each passage "
-        "that reads as written by an AI, as the problems are marked: comparing, only text "
-        "the changes added; reviewing one file, any passage of it",
+        "that reads as written by an AI, as the problems are marked: only text "
+        "the changes added",
     )
     ai_group.add_argument(
         "--assess-save-prompt",
@@ -592,7 +582,7 @@ def _main(argv: list[str] | None = None) -> int:
     args = ap.parse_intermixed_args(argv)
 
     mode = next(
-        (m for m in ("git", "files", "folders", "review", "rebuild", "rerun") if getattr(args, m)),
+        (m for m in ("git", "files", "folders", "rebuild", "rerun") if getattr(args, m)),
         None,
     )
     for name, act in (
@@ -621,11 +611,8 @@ def _main(argv: list[str] | None = None) -> int:
         return _to_markdown(args.to_markdown, args.docx_changes)
     if mode is None:
         ap.error(
-            "say what to compare: --git REPO BASE [TARGET], --files OLD NEW or --folders OLD NEW "
-            "(or --review FILE, to review one file)"
+            "say what to compare: --git REPO BASE [TARGET], --files OLD NEW or --folders OLD NEW"
         )
-    if mode == "review":
-        return _review(ap, args)
     if mode == "rebuild":
         if not args.repo or args.base or args.target:
             ap.error("--rebuild takes one FILE, the NAME.ai.json saved beside a report")
@@ -851,12 +838,6 @@ def _rerun(args: argparse.Namespace) -> int:
         run = run_in_report(report)
     except SavedError as e:
         return _rerun_failed(str(e), args.error_window)
-    if run.mode == "review":
-        return _rerun_failed(
-            f"{report.name} is a review by the AI, which --rerun does not ask again: "
-            "make it again with --rebuild and its NAME.ai.json",
-            args.error_window,
-        )
     target = Path(args.output).resolve() if args.output else report
     fresh = target.with_name(f"{target.stem}.rerun{target.suffix}")
     run = replace(run, output=fresh, fmt="html", request=None)
@@ -894,65 +875,6 @@ def _rerun_failed(message: str, window: bool) -> int:
     if window:
         show_error(f"prosediff could not run the report again.\n\n{message}")
     return status
-
-
-def _review(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
-    """--review FILE: one file alone, reviewed whole by the AI --assess
-    names, into an HTML report."""
-    if not args.repo or args.base or args.target:
-        ap.error("--review takes one FILE")
-    if args.assess is None:
-        ap.error("--review has an AI review the file: say which with --assess")
-    _check_assess(ap, args)
-    if (args.format or format_of(args.output)) != "html":
-        ap.error("--review writes an HTML report: its output is a .html")
-    if args.split not in (None, "paragraph"):
-        ap.error("--review shows the file paragraph by paragraph: --split takes two versions")
-    if args.comments == "text":
-        ap.error("--review takes --comments markers (the AI is sent them) or none (it is not)")
-    for option, given in (
-        ("--path", args.paths),
-        ("--include", args.include is not None),
-        ("--common-only", args.common_only),
-        ("--cached", args.cached),
-        ("--untracked", args.untracked),
-    ):
-        if given:
-            ap.error(f"{option} picks what to compare: --review takes one file")
-    _check_reading(ap, args)
-    path = Path(args.repo)
-    options = options_of(args, comparing=False)
-    output = args.output or (default_output() if args.open else review_page(path))
-    run = Run(
-        "review",
-        str(path),
-        Path(output),
-        options=options,
-        align=args.align,
-        request=request_of(args),
-        documents=args.assess_documents,
-        ai_writing=args.assess_ai_writing,
-        general=args.assess_general,
-        citations=args.assess_citations,
-    )
-    try:
-        done = execute(run, _say, live=_said_live)
-    except (FilterError, SourceError) as e:
-        return _fail(str(e))
-    assessment = done.assessment
-    if assessment is None:
-        print(f"{PROG}: {path.name} checked -> {done.path}")
-        _say_checks(done)
-    elif assessment.error:
-        print(f"{PROG}: the review failed: {assessment.error}", file=sys.stderr)
-        _say_checks(replace(done, assessment=None))
-    else:
-        marked = counted(len(assessment.annotations), "problem")
-        print(f"{PROG}: {path.name} reviewed{_verdict(assessment)}, {marked} marked -> {done.path}")
-        _say_checks(replace(done, assessment=None))
-    if args.open:
-        open_output(done.path)
-    return 0
 
 
 def _list_models(ai: str) -> int:
