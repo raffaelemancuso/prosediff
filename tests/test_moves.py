@@ -1,7 +1,7 @@
 """Moved lines: as they were, spacing aside, or lightly edited."""
 
 import pytest
-from helpers import two_files
+from helpers import docx_xml, run, two_files
 
 from prosediff import MoveSettings, Options, compare_paths, render
 from prosediff.diff import (
@@ -92,6 +92,22 @@ def test_move_similarity_validated(tmp_path):
     for bad in (0, -0.1, 1.5):
         with pytest.raises(ValueError, match="move similarity"):
             compare_paths(a, b, Options(paragraph_moves=MoveSettings(bad)))
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_moved_paragraph_made_bold_shows_its_formatting(tmp_path, edited):
+    """A paragraph moved and made bold (a table's total row moved to the end,
+    2026-12-18): the move and the formatting change, counted once."""
+    bold = "<w:rPr><w:b/></w:rPr>"
+    moved = "All CE keywords 0.855 2.004 and the rest of the row."
+    new_text = moved.replace("rest", "remainder") if edited else moved
+    old = docx_xml(tmp_path / "old.docx", f"<w:p>{run(moved)}</w:p><w:p>{run('a')}</w:p>")
+    new = docx_xml(tmp_path / "new.docx", f"<w:p>{run('a')}</w:p><w:p>{run(new_text, bold)}</w:p>")
+    (f,) = compare_paths(old, new, Options(context=None)).files
+    into = next(r for r in f.rows if r.kind == "moved-in")
+    assert into.format_changes and all("bold" in c for c in into.format_changes)
+    assert f.formatted_rows == 1 and f.counts.moved == 1
+    assert 'data-fmt="made' in into.right
 
 
 def test_where_a_moved_line_went_is_printed(tmp_path):

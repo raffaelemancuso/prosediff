@@ -718,15 +718,26 @@ def _main(argv: list[str] | None = None) -> int:
         return _fail(f"no such folder: {args.repo}")
     except (git.BadName, ValueError) as e:
         return _fail(f"not a commit: {e}")
-    c = done.comparison
-    print(
-        f"{PROG}: {c.base.short}..{c.target.short}: {counted(len(c.files), 'file')}, "
-        f"+{c.counts.additions:,} -{c.counts.deletions:,} -> {done.path}"
-    )
+    print(_summary(done.comparison, done.path))
     _say_checks(done)
     if args.open:
         open_output(done.path)
     return 0
+
+
+def _summary(c, path) -> str:
+    """The line a run prints: the files compared, lines added and removed,
+    and the lines moved or only reformatted, which count in neither (a bare
+    +0 -0 read as no change for a table row moved and made bold)."""
+    n = c.counts
+    reformatted = sum(f.formatted_rows for f in c.files)
+    return (
+        f"{PROG}: {c.base.short}..{c.target.short}: {counted(len(c.files), 'file')}, "
+        f"+{n.additions:,} -{n.deletions:,}"
+        + (f", {n.moved:,} moved" if n.moved else "")
+        + (f", {reformatted:,} reformatted" if reformatted else "")
+        + f" -> {path}"
+    )
 
 
 # Each check as the command line names it, in what it prints.
@@ -852,11 +863,7 @@ def _rerun(args: argparse.Namespace) -> int:
         (target.parent / "old").mkdir(exist_ok=True)
         target.replace(target.parent / "old" / f"{stamp}_{target.name}")
     done.path.replace(target)
-    c = done.comparison
-    print(
-        f"{PROG}: {c.base.short}..{c.target.short}: {counted(len(c.files), 'file')}, "
-        f"+{c.counts.additions:,} -{c.counts.deletions:,} -> {target}"
-    )
+    print(_summary(done.comparison, target))
     if args.open:
         open_output(target)
     return 0

@@ -1386,16 +1386,23 @@ def _make_move(out: Row, into: Row, style: Styler, pair: int = 0) -> None:
     out.kind, into.kind = "moved-out", "moved-in"
     out.move_pair = into.move_pair = pair
     to_line, from_line = _move_ends(out, into)
+    # its formatting changes, as an unchanged or edited line's, on the new end
+    # only (counted once): a row moved and made bold showed only the move
     if move_key(out.text) == move_key(into.text):
         out.changes = [f"moved to line {to_line}"]
         into.changes = [f"moved from line {from_line}"]
         out.words_removed = into.words_added = 0
+        if str(out.text) == str(into.text) and (
+            marked := format_marks(into.text, style(out.text), style(into.text))
+        ):
+            out.left, into.right, into.format_changes = marked
         return
     w = word_diff(out.text, into.text, style(out.text), style(into.text))
     out.left, into.right = w.left, w.right
     out.changes = [f"moved to line {to_line}, edited:", *w.changes]
     into.changes = [f"moved from line {from_line}, edited:", *w.changes]
     out.words_removed, into.words_added = w.words_removed, w.words_added
+    into.format_changes = w.format_changes
 
 
 def _sorted_tokens(line: str) -> list[str]:

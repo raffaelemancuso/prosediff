@@ -5,6 +5,7 @@ import sys
 
 import pytest
 from conftest import two_versions
+from helpers import docx_xml, run, two_files
 
 from prosediff.cli import main
 
@@ -42,6 +43,26 @@ def test_cli_worktree_index_and_untracked(builder, tmp_path, capsys):
     assert f"{target[:7]}..index: 1 file, +1 -1" in capsys.readouterr().out
     assert main(["--git", str(b.path), "HEAD", "--cached", "-w", "-o", str(out)]) == 0
     assert "index: 1 file, +0 -0" in capsys.readouterr().out
+
+
+def test_cli_summary_counts_moves_and_formatting(tmp_path, capsys):
+    """A line only moved, or only reformatted, counts in neither + nor -: the
+    summary line says so, instead of a bare +0 -0 that reads as no change
+    (a table row moved to the end and made bold, 2026-12-18)."""
+    moved = "This sentence travels to the end of the file."
+    a, b = two_files(tmp_path, f"{moved}\na\n", f"a\n{moved}\n")
+    assert main(["--files", str(a), str(b), "-o", str(tmp_path / "m.html")]) == 0
+    assert "1 file, +0 -0, 1 moved ->" in capsys.readouterr().out
+    old = docx_xml(tmp_path / "old.docx", f"<w:p>{run('A plain claim.')}</w:p>")
+    bold = "<w:rPr><w:b/></w:rPr>"
+    new = docx_xml(
+        tmp_path / "new.docx", f"<w:p>{run('A ')}{run('plain', bold)}{run(' claim.')}</w:p>"
+    )
+    assert main(["--files", str(old), str(new), "-o", str(tmp_path / "f.html")]) == 0
+    assert "1 file, +0 -0, 1 reformatted ->" in capsys.readouterr().out
+    # nothing changed: the line as before
+    assert main(["--files", str(a), str(a), "-o", str(tmp_path / "s.html")]) == 0
+    assert re.search(r"0 files, \+0 -0 -> ", capsys.readouterr().out)
 
 
 def test_cli_errors(two_commits, tmp_path, capsys):
