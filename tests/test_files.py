@@ -293,3 +293,30 @@ def test_a_word_comment_dated_without_a_time_keeps_its_date(tmp_path):
             "<w:p><w:r><w:t>Why?</w:t></w:r></w:p></w:comment>",
         )
         assert [e.date for e in compare_paths(a, b).comments] == [shown]
+
+
+def test_a_file_differing_only_in_parts_not_compared_is_not_changed(tmp_path, capsys):
+    """A Word file whose only change is a link made a cross-reference field
+    around the same text has bytes that differ but nothing prosediff compares:
+    it is not counted or listed as changed, has no section, and the report and
+    the summary name it in one line."""
+    link = '<w:hyperlink w:anchor="t"><w:r><w:t>Table 1</w:t></w:r></w:hyperlink>'
+    field = '<w:fldSimple w:instr=" REF t "><w:r><w:t>Table 1</w:t></w:r></w:fldSimple>'
+    for d, inner in (("old", link), ("new", field)):
+        (tmp_path / d).mkdir()
+        docx_xml(tmp_path / d / "appendix.docx", f"<w:p>{inner}</w:p>")
+        docx(tmp_path / d / "table.docx", [[("run", "A" if d == "old" else "B")]])
+    c = compare_paths(tmp_path / "old", tmp_path / "new")
+    assert [f.path for f in c.files] == ["table.docx"]
+    assert c.unchanged == ["appendix.docx"]
+    html = render(c)
+    assert "1 file differs only in parts not compared" in html and "appendix.docx" in html
+    assert "Content unchanged" not in html
+    both = [str(tmp_path / "old"), str(tmp_path / "new")]
+    assert main(["--folders", *both, "-o", str(tmp_path / "r.html")]) == 0
+    out = capsys.readouterr().out
+    assert "1 file," in out and "1 file differs only in parts not compared" in out
+    # alone, it leaves no differences
+    only = compare_paths(tmp_path / "old" / "appendix.docx", tmp_path / "new" / "appendix.docx")
+    assert only.files == [] and only.unchanged == ["appendix.docx"]
+    assert "No differences" in render(only)

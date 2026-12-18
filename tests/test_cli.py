@@ -42,7 +42,7 @@ def test_cli_worktree_index_and_untracked(builder, tmp_path, capsys):
     assert main(["--git", str(b.path), "HEAD", "--cached", "-o", str(out)]) == 0
     assert f"{target[:7]}..index: 1 file, +1 -1" in capsys.readouterr().out
     assert main(["--git", str(b.path), "HEAD", "--cached", "-w", "-o", str(out)]) == 0
-    assert "index: 1 file, +0 -0" in capsys.readouterr().out
+    assert "index: 0 files, +0 -0" in capsys.readouterr().out
 
 
 def test_cli_summary_counts_moves_and_formatting(tmp_path, capsys):

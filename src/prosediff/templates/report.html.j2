@@ -887,6 +887,7 @@ thead.print, .print-note { display: none; }
 {% set width = 5 if notes else 4 %}
 {% if not c.files %}
 <p class="summary">No differences between the two sides{% if paths %} in {{ paths | join(", ") }}{% endif %}.</p>
+{% if c.unchanged_note %}<p class="summary">{{ c.unchanged_note }}</p>{% endif %}
 {% else %}
 {% set n, y = c.counts, c.without_passages %}
 {% set prose = unit_of(c.files, split) != "line" %}
@@ -917,6 +918,7 @@ thead.print, .print-note { display: none; }
   {% endif %}
 </div>
 {% if c.settings %}<p class="summary settings"><b>Settings:</b> {{ c.settings | join(" · ") }}</p>{% endif %}
+{% if c.unchanged_note %}<p class="summary settings">{{ c.unchanged_note }}</p>{% endif %}
 {% endif %}
 
 

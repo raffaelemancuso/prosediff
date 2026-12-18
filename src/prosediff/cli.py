@@ -737,6 +737,7 @@ def _summary(c, path) -> str:
         + (f", {n.moved:,} moved" if n.moved else "")
         + (f", {reformatted:,} reformatted" if reformatted else "")
         + f" -> {path}"
+        + (f"\n{PROG}: {c.unchanged_note}" if c.unchanged_note else "")
     )
 
 

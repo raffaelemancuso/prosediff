@@ -132,7 +132,8 @@ def test_compare_md_filter_only_on_markdown(versions):
     by_path = {f.path: f for f in c.files}
     assert "ONE" in by_path["a.md"].rows[0].left
     assert "one" in by_path["a.txt"].rows[0].left
-    assert by_path["p.md"].rows == []  # "Content unchanged"
+    assert "p.md" not in by_path  # no difference left: not listed (Comparison.unchanged)
+    assert c.unchanged == ["p.md"]
 
 
 def test_image_uri():

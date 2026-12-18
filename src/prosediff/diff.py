@@ -468,6 +468,21 @@ class Comparison:
     location: str = ""
     # The options it was made with (None: the defaults).
     options: "Options | None" = None
+    # The paths of the files whose bytes differ but whose compared content
+    # (text, formatting, moves, comments) does not: not counted as changed.
+    unchanged: list[str] = field(default_factory=list)
+
+    @property
+    def unchanged_note(self) -> str:
+        """The one line telling which files differ only in parts not compared,
+        "" when none does."""
+        n = len(self.unchanged)
+        if not n:
+            return ""
+        return (
+            f"{n} file{' differs' if n == 1 else 's differ'} only in parts not compared "
+            f"(fields, links, metadata): {', '.join(self.unchanged)}"
+        )
 
     @property
     def settings(self) -> list[str]:
@@ -2513,6 +2528,18 @@ def _check_documents(entries: list[tuple[FileDiff, bytes, bytes]]) -> None:
             )
 
 
+def split_unchanged(files: list[FileDiff]) -> tuple[list[FileDiff], list[str]]:
+    """The files with something to show, and the paths of the modified text
+    files whose bytes differ but whose compared content does not (no row but folds):
+    those are no change. A renamed, added or deleted file stays."""
+    same = [
+        f
+        for f in files
+        if f.change == "modified" and not f.binary and all(r.kind == "skip" for r in f.rows)
+    ]
+    return [f for f in files if f not in same], [f.path for f in same]
+
+
 def build_files(
     entries: list[tuple[FileDiff, bytes, bytes]],
     options: Options = DEFAULT_OPTIONS,
@@ -2944,6 +2971,7 @@ def compare(
                 entries.append((FileDiff("untracked", None, p), b"", (root / p).read_bytes()))
 
     files, panel = build_files(entries, options, progress=progress)
+    files, unchanged = split_unchanged(files)
 
     # The commits the comparison spans. The working tree and the index sit
     # on top of HEAD.
@@ -2971,6 +2999,7 @@ def compare(
         comments=panel,
         location=str(root.resolve()),
         options=options,
+        unchanged=unchanged,
     )
 
 
@@ -3045,6 +3074,7 @@ def compare_paths(
         raise SourceError("compare a file with a file, or a folder with a folder")
 
     files, panel = build_files(entries, options, progress=progress)
+    files, unchanged = split_unchanged(files)
     return Comparison(
         repo_name=old.name if old.name == new.name else f"{old.name} → {new.name}",
         base=_side_revision(old),
@@ -3052,4 +3082,5 @@ def compare_paths(
         files=files,
         comments=panel,
         options=options,
+        unchanged=unchanged,
     )
