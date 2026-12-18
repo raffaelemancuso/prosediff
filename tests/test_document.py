@@ -143,7 +143,7 @@ def field(instr, result):
 
 def test_hyperlink_fields_are_links(tmp_path):
     """A HYPERLINK field is a link to its address, as a w:hyperlink is, its
-    result read across the tracked change it sits in (as docx-zotero-links
+    result read across the tracked change it sits in (as add-links-to-citations-and-exhibits
     writes citations in changed text) and run by run; a w:fldSimple too.
     Other fields (a page reference) stay plain text."""
     ins = '<w:ins w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z">{}</w:ins>'.format
