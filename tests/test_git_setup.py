@@ -127,6 +127,33 @@ def test_setup_git_global_and_outside_a_repository(no_global_git, capsys):
     assert "not a git repository" in capsys.readouterr().err
 
 
+def test_setup_git_undo(builder, no_global_git, capsys):
+    """--undo removes what --setup-git set, and only that: other attributes
+    stay, an attributes file left empty goes; with nothing to remove it says
+    so and succeeds."""
+    tmp = no_global_git
+    attributes = tmp / "xdg" / "git" / "attributes"
+    assert main(["--setup-git", "--global"]) == 0
+    assert main(["--setup-git", "--global", "--undo"]) == 0
+    assert "remove-section diff.prosediff" in capsys.readouterr().out
+    assert "prosediff" not in (tmp / "gitconfig").read_text()
+    assert not attributes.exists()
+    # the user's own lines stay, as they were written
+    attributes.write_bytes(b"*.md text\r\n")
+    assert main(["--setup-git", "--global"]) == 0
+    assert main(["--setup-git", "--global", "--undo"]) == 0
+    assert attributes.read_bytes() == b"*.md text\r\n"
+    # one repository
+    repo_attributes = builder.path / ".git" / "info" / "attributes"
+    assert main(["--setup-git", str(builder.path)]) == 0
+    assert main(["--setup-git", str(builder.path), "--undo"]) == 0
+    assert "prosediff" not in (builder.path / ".git" / "config").read_text()
+    assert not repo_attributes.exists()
+    capsys.readouterr()
+    assert main(["--setup-git", str(builder.path), "--undo"]) == 0
+    assert "nothing to undo" in capsys.readouterr().out
+
+
 def test_open_writes_a_fresh_page_and_opens_it(tmp_path, monkeypatch, capsys):
     a, b = two_files(tmp_path, "one\n", "two\n")
     opened = []

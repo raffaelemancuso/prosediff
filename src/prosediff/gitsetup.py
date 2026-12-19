@@ -12,7 +12,7 @@ Two things are set, for one repository or (global) for every one:
 
 Both run this Python with -m prosediff, so they work wherever prosediff was
 installed, uv tool or virtual environment, whether its scripts are on PATH
-or not.
+or not. prosediff --setup-git --undo removes them.
 """
 
 import os
@@ -71,18 +71,22 @@ def attributes_file(repo: Path | None) -> Path:
     return Path(base) / "git" / "attributes"
 
 
+def scope_of(repo: Path | None) -> tuple[Path | None, list[str]]:
+    """The top of the repository repo belongs to (None: the user), and the
+    git config command for it."""
+    if repo is None:
+        return None, ["config", "--global"]
+    top = git("rev-parse", "--show-toplevel", cwd=repo)
+    if not top:
+        raise SetupError(f"not a git repository: {repo}")
+    return Path(top), ["config", "--local"]
+
+
 def setup_git(repo: Path | None) -> list[str]:
     """Set the textconv driver, its attributes and the difftool, for the
     repository repo belongs to, or for the user when repo is None. Returns
     what was set, one line each."""
-    if repo is not None:
-        top = git("rev-parse", "--show-toplevel", cwd=repo)
-        if not top:
-            raise SetupError(f"not a git repository: {repo}")
-        repo = Path(top)
-        scope = ["config", "--local"]
-    else:
-        scope = ["config", "--global"]
+    repo, scope = scope_of(repo)
     run = command()
     settings = {
         f"diff.{DRIVER}.textconv": f"{run} --to-markdown",
@@ -106,6 +110,32 @@ def setup_git(repo: Path | None) -> list[str]:
                 f.write("\n")
             f.write("\n".join(missing) + "\n")
     done += [f"{path}: {a}" for a in ATTRIBUTES]
+    return done
+
+
+def undo_git(repo: Path | None) -> list[str]:
+    """Remove what setup_git set, and only that: the two config sections, the
+    attribute lines, and the attributes file if nothing else is left in it.
+    Returns what was removed, one line each (none: nothing was set)."""
+    repo, scope = scope_of(repo)
+    done = []
+    for section in (f"diff.{DRIVER}", f"difftool.{DRIVER}"):
+        # --remove-section fails on a missing section: look first
+        if git(*scope, "--get-regexp", "^" + section.replace(".", r"\.") + r"\.", cwd=repo):
+            git(*scope, "--remove-section", section, cwd=repo)
+            done.append(f"git {' '.join(scope)} --remove-section {section}")
+    path = attributes_file(repo)
+    if path.is_file():
+        lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+        kept = [line for line in lines if line.rstrip("\r\n") not in ATTRIBUTES]
+        removed = [line.rstrip("\r\n") for line in lines if line not in kept]
+        if removed:
+            done += [f"{path}: removed {a}" for a in removed]
+            if "".join(kept).strip():
+                path.write_bytes("".join(kept).encode("utf-8"))
+            else:
+                path.unlink()
+                done.append(f"{path}: deleted, nothing else was in it")
     return done
 
 

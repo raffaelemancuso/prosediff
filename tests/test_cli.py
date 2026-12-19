@@ -97,6 +97,7 @@ def test_cli_errors(two_commits, tmp_path, capsys):
         ["--files", "HEAD", "b", "c"],
         ["--files", "a", "b", "--cached"],
         ["--global"],
+        ["--undo"],
         ["--setup-git", "a", "b"],
         ["--to-markdown", "x.docx", "a"],
         # one and only one of --git, --files and --folders

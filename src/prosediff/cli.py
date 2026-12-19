@@ -42,7 +42,7 @@ from prosediff.diff import (
     setting_type,
 )
 from prosediff.document import CHANGES
-from prosediff.gitsetup import SetupError, document_name, setup_git
+from prosediff.gitsetup import SetupError, document_name, setup_git, undo_git
 from prosediff.language import DEFAULT, normalize_language
 from prosediff.links import open_link, register_links, show_error
 from prosediff.pipeline import OutputError, Run, execute, options_of, request_of
@@ -531,6 +531,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="with --setup-git, set git up for every repository of the user",
     )
     git_group.add_argument(
+        "--undo",
+        action="store_true",
+        help="with --setup-git, remove what it set, for REPO or (--global) for the user",
+    )
+    git_group.add_argument(
         "--to-markdown",
         type=Path,
         metavar="FILE",
@@ -599,12 +604,14 @@ def _main(argv: list[str] | None = None) -> int:
         ap.error("--dry-run goes with --open-link")
     if args.global_ and not args.setup_git:
         ap.error("--global goes with --setup-git")
+    if args.undo and not args.setup_git:
+        ap.error("--undo goes with --setup-git")
     if mode and (args.setup_git or args.to_markdown):
         ap.error(f"--{mode} compares; --setup-git and --to-markdown do not")
     if args.setup_git:
         if args.base or (args.global_ and args.repo):
             ap.error("--setup-git takes one REPO, or --global and none")
-        return _setup_git(None if args.global_ else Path(args.repo or "."))
+        return _setup_git(None if args.global_ else Path(args.repo or "."), args.undo)
     if args.to_markdown:
         if args.repo:
             ap.error("--to-markdown takes one FILE and no other argument")
@@ -1013,11 +1020,14 @@ def _output_path(args: argparse.Namespace, mode: str, fmt: str) -> Path:
     return output
 
 
-def _setup_git(repo: Path | None) -> int:
+def _setup_git(repo: Path | None, undo: bool = False) -> int:
     try:
-        done = setup_git(repo)
+        done = undo_git(repo) if undo else setup_git(repo)
     except SetupError as e:
         return _fail(str(e))
+    if undo:
+        print("\n".join(done) or "prosediff had not set git up here: nothing to undo.")
+        return 0
     print("\n".join(done))
     print(
         "git diff now shows Word and OpenDocument files as text; "

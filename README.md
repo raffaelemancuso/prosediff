@@ -238,6 +238,20 @@ it is: see the next panel).
 
 <br>
 
+```
+prosediff --setup-git --global --undo
+```
+
+It removes the two git settings and the two attribute lines, and only
+those, deletes the attributes file if nothing else is left in it, and
+prints each thing it removes. `git diff` then says "Binary files differ"
+again. Your documents and commits are untouched.
+
+**To undo it in one repository**, run in it `prosediff --setup-git --undo`.
+
+**Without prosediff** (uninstalled already, or 0.7.0 and earlier, which
+have no `--undo`):
+
 1. Remove the two git settings:
 
    ```
@@ -256,12 +270,8 @@ it is: see the next panel).
 
 3. Check: `git config --global --get-regexp prosediff` prints nothing.
 
-`git diff` then says "Binary files differ" again. Your documents and commits
-are untouched.
-
-**To undo it in one repository** (`prosediff --setup-git` without
-`--global`): in that repository, run the two commands of step 1 with
-`--local` in place of `--global`, and delete the two lines from
+For one repository: in it, run the two commands of step 1 with `--local`
+in place of `--global`, and delete the two lines from
 `.git/info/attributes`.
 
 </details>

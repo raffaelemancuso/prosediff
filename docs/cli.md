@@ -7,7 +7,7 @@ prosediff --git REPO BASE [TARGET] [options]
 prosediff --files OLD NEW [options]
 prosediff --folders OLD NEW [options]
 prosediff --rerun REPORT.html [-o OUTPUT] [--open] [--error-window]
-prosediff --setup-git [REPO | --global]
+prosediff --setup-git [REPO | --global] [--undo]
 prosediff --to-markdown FILE
 prosediff --list-models AI
 prosediff --login-codex
@@ -79,6 +79,7 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--open`                   | open the HTML report in the browser once written |
 | `--setup-git`              | set git up for documents (see below), for REPO (default: the current folder) |
 | `--global`                 | with `--setup-git`, for every repository of the user |
+| `--undo`                   | with `--setup-git`, remove what it set (see below) |
 | `--register-links`         | make the `prosediff:` links of HTML reports open Word documents at their headings, for this user, with no administrator rights (Windows; done by itself when a report has such links) |
 | `--open-link URL`          | open what a `prosediff:` link names: a Word document in Word, at its heading (what a link clicked in a report runs) |
 | `--dry-run`                | with `--open-link`, say what it would open, and open nothing |
@@ -120,7 +121,12 @@ Both run `python -m prosediff` with the Python prosediff was installed with,
 so they work whether or not its scripts are on `PATH`. Running the setup
 again changes nothing.
 
-To undo `prosediff --setup-git --global`:
+`prosediff --setup-git --undo` (with `--global`, for the user) removes what
+the setup set, and only that: the two git settings, the two attribute
+lines, and the attributes file if nothing else is left in it. It prints
+each thing it removes.
+
+Without prosediff, to undo `prosediff --setup-git --global`:
 
 1. Remove the two git settings:
 
