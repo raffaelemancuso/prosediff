@@ -1255,18 +1255,33 @@ thead.print, .print-note { display: none; }
 
   // Reveal the run of unchanged lines a fold row stands for, or (open
   // false) fold it again: the row stays, its arrow and verb saying which.
+  // A fold joined to another (Hide moved) opens and closes with it, and
+  // that one with all it is joined to.
   function unfold(fold, open) {
     open = open !== false;
+    fold = (fold.classList.contains("fold-merged") && headOf(fold)) || fold;
+    setOpen(fold, open);
+    if (fold.classList.contains("fold-joined")) joined(fold).forEach(function (tb) {
+      if (tb.classList.contains("fold")) setOpen(tb, open);
+      else tb.classList.toggle("context-shown", open);
+    });
+    syncSwitches();
+  }
+  function setOpen(fold, open) {
     fold.nextElementSibling.hidden = !open;
     fold.classList.toggle("open", open);
     var button = fold.querySelector(".expand");
     button.setAttribute("aria-expanded", open ? "true" : "false");
     button.querySelector(".verb").textContent = open ? "hide " : "show ";
-    if (fold.classList.contains("fold-joined")) joined(fold).forEach(function (tb) {
-      if (tb.classList.contains("fold")) unfold(tb, open);
-      else tb.classList.toggle("context-shown", open);
-    });
-    syncSwitches();
+  }
+  // The fold a fold or a hidden run is joined to, if any.
+  function headOf(tb) {
+    for (var f = tb.previousElementSibling; f; f = f.previousElementSibling) {
+      if (!f.classList.contains("fold")) continue;
+      if (f.classList.contains("fold-joined")) return joined(f).indexOf(tb) >= 0 ? f : null;
+      if (!f.classList.contains("fold-merged")) return null;
+    }
+    return null;
   }
   // Hide moved also leaves out what stood around the moves only: a run of
   // rows between two folds whose only changes are hidden moves (its
@@ -1325,9 +1340,14 @@ thead.print, .print-note { display: none; }
         });
         f.classList.add("fold-joined");
         setFoldCount(f, n);
-        if (f.classList.contains("open")) unfold(f, true);  // the rest opened with it
+        unfold(f, f.classList.contains("open"));  // the rest open or closed with it
       });
     });
+  }
+  // The folds changed (a row brought out alone, or folded back): what Hide
+  // moved joins, joined again.
+  function retidy() {
+    if (document.body.classList.contains("hidemoved")) tidyMoves();
   }
   // Reveal one row of a run of unchanged lines, the rest of the run left
   // folded, before it and after it, each with its own fold.
@@ -1340,11 +1360,19 @@ thead.print, .print-note { display: none; }
     button.appendChild(verb);
     button.appendChild(document.createTextNode(counted(n, "unchanged line")));
   }
-  // The unchanged lines el is folded among, unfolded.
+  // The unchanged lines el is folded among, unfolded; or, hidden around
+  // moves hidden (Hide moved), the fold they are joined to opened, or, none,
+  // the run shown.
   function unfoldAround(el) {
     var body = el.closest("tbody[hidden]");
     var fold = body && body.previousElementSibling;
     if (fold && fold.classList.contains("fold")) unfold(fold);
+    var run = el.closest("tbody.orphan:not(.context-shown)");
+    if (run) {
+      var head = headOf(run);
+      if (head) unfold(head);
+      else run.classList.add("context-shown");
+    }
   }
   function unfoldRow(row) {
     var body = row.closest("tbody[hidden]"), fold = body && body.previousElementSibling;
@@ -1415,6 +1443,7 @@ thead.print, .print-note { display: none; }
     else document.querySelectorAll("tbody.unfolded > tr.links-only").forEach(function (row) {
       if (!row.querySelector(".stack")) refoldRow(row);
     });
+    retidy();
     findAgain();
   }
   // Showing the formatting changes brings out the unchanged lines that have
@@ -1422,6 +1451,7 @@ thead.print, .print-note { display: none; }
   function unfoldFormats() {
     var rows = "tbody[hidden] tr.fmt-row" + (linksShown ? "" : ":not(.links-only)");
     document.querySelectorAll(rows).forEach(unfoldRow);
+    retidy();
   }
   // No fold anywhere: no buttons to open or close them; no line with links
   // added alone, none to show them; a line of buttons all hidden, hidden.

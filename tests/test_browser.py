@@ -817,6 +817,47 @@ def test_hide_moved_joins_the_folds_around_a_move(browser, tmp_path):
     page.context.close()
 
 
+def test_joined_folds_follow_rows_brought_out_and_folded_back(browser, tmp_path):
+    """With Hide moved on, Link changes brings a paragraph out of each of the
+    two folds joined around a move, and folds it back: the folds are joined
+    again each time, each counting what it opens, and a fold joined to
+    another opens and closes with it."""
+    from helpers import docx_xml, run
+
+    move = run("This paragraph moves into the middle of the text, word for word.")
+    a = [run(f"Paragraph A{i} stays where it is.") for i in range(6)]
+    b = [run(f"Paragraph B{i} stays where it is.") for i in range(6)]
+    old, new = tmp_path / "old.docx", tmp_path / "new.docx"
+    docx_xml(old, "".join(f"<w:p>{p}</w:p>" for p in [move, *a, *b, run("The last one.")]))
+    for paras, i in ((a, 2), (b, 3)):  # a link added, nothing else: folded with the rest
+        paras[i] = (
+            f'{run("Paragraph ")}<w:hyperlink w:anchor="x">{run(f"{"AB"[paras is b]}{i}")}'
+            f'</w:hyperlink>{run(" stays where it is.")}'
+        )
+    docx_xml(new, "".join(f"<w:p>{p}</w:p>" for p in [*a, move, *b, run("The last, edited.")]))
+    page = open_report(browser, tmp_path, compare_paths(old, new))
+    folds = page.locator(".expand")
+
+    def shown():  # the folds shown, as they read
+        return folds.evaluate_all(
+            "bs => bs.filter(b => b.offsetParent).map(b => b.textContent.replace('show ', ''))"
+        )
+
+    page.keyboard.press("o")
+    assert shown() == ["⋯ 12 unchanged lines"]
+    page.locator("[data-links]").click()  # A2 and B3 out of their folds
+    assert shown() == ["⋯ 2 unchanged lines", "⋯ 6 unchanged lines", "⋯ 2 unchanged lines"]
+    folds.filter(visible=True).nth(1).click()  # A3 to A5 and B0 to B2, together
+    assert page.get_by_text("Paragraph A5").first.is_visible()
+    assert page.get_by_text("Paragraph B2").first.is_visible()
+    assert not page.get_by_text("Paragraph B5").first.is_visible()
+    page.locator("[data-links]").click()  # folded back: one fold again
+    assert shown() == ["⋯ 12 unchanged lines"]
+    page.keyboard.press("o")
+    assert shown() == ["⋯ 6 unchanged lines", "⋯ 6 unchanged lines"]
+    page.context.close()
+
+
 def test_margin_only_beside_files_with_cards(browser, tmp_path):
     """Of two files, only the one with a comment has a margin; the other's
     two versions take the whole width."""
