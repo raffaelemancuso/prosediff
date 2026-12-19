@@ -15,9 +15,10 @@ its drawer, and a paragraph with its marks are photographed apart too
 (screenshot_assessment.png, screenshot_marks.png). Without it, the report
 has neither, a comment pinned, and those two screenshots are left as they
 are.
-A terminal is photographed too (screenshot_git_diff.png): git diff on the
-demo's two Word versions (free_fall_old.docx and free_fall_new.docx, here
-in docs), in a repository set up as prosediff --setup-git sets it.
+A terminal is photographed too, running git diff on the demo's two Word
+versions (free_fall_old.docx and free_fall_new.docx, here in docs) in a
+repository set up as prosediff --setup-git sets it: a line diff
+(screenshot_git_diff.png) and a word diff (screenshot_git_word_diff.png).
 """
 
 import argparse
@@ -49,9 +50,12 @@ SHOWN_PATH = r"C:\Users\me\notes\physics"
 # The AI's assessment of the demo, kept so the screenshots can be taken again
 # without asking it: the demo it assessed named by a hash of its text.
 CACHE = DOCS / "screenshot_assessment.json"
-# The command the terminal screenshot shows, and the colours git's escape
-# codes take in it (Windows Terminal's Campbell scheme).
-GIT_DIFF = "git diff --word-diff=color HEAD~1"
+# The terminal screenshots and the command each shows, and the colours git's
+# escape codes take in them (Windows Terminal's Campbell scheme).
+GIT_DIFFS = {
+    "screenshot_git_diff.png": "git diff HEAD~1",
+    "screenshot_git_word_diff.png": "git diff --word-diff=color HEAD~1",
+}
 SGR = {"1": "font-weight:bold", "31": "color:#e74856", "32": "color:#16c60c", "36": "color:#3a96dd"}
 
 
@@ -302,33 +306,39 @@ def ansi_html(text: str) -> str:
     return "".join(out)
 
 
-def shoot_git_diff(out: Path) -> None:
-    """A terminal showing GIT_DIFF on the demo's two Word versions: the
-    documents as Markdown, a paragraph a line, the words changed coloured."""
+def shoot_git_diffs() -> list[Path]:
+    """A terminal for each of GIT_DIFFS, the command run on the demo's two
+    Word versions: the documents as Markdown, a paragraph a line, what
+    changed coloured. The screenshots written."""
     # git's global and system settings kept out, as in tests/conftest.py
     env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    written = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, sync_playwright() as p:
         repo = word_repo(Path(tmp) / "physics")
-        shown = subprocess.run(
-            ["git", "-c", "color.ui=always", *GIT_DIFF.split()[1:]],
-            cwd=repo,
-            env=env,
-            capture_output=True,
-            check=True,
-            timeout=120,
-        ).stdout.decode("utf-8")
-        terminal = (
-            '<body style="margin:0;background:#0c0c0c"><pre style="margin:0;padding:12px 16px;'
-            "color:#cccccc;font:15px/1.4 'Cascadia Mono',Consolas,monospace;white-space:pre-wrap\">"
-            f'<span style="color:#13a10e">~/notes/physics</span> $ {GIT_DIFF}\n'
-            f"{ansi_html(shown.rstrip())}</pre>"
-        )
         browser = p.chromium.launch()
-        # a short window: the page photographed whole is as tall as its text
-        page = browser.new_page(viewport={"width": 1100, "height": 100}, device_scale_factor=1)
-        page.set_content(terminal)
-        page.screenshot(path=str(out), full_page=True)
+        for name, command in GIT_DIFFS.items():
+            shown = subprocess.run(
+                ["git", "-c", "color.ui=always", *command.split()[1:]],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                check=True,
+                timeout=120,
+            ).stdout.decode("utf-8")
+            terminal = (
+                '<body style="margin:0;background:#0c0c0c"><pre style="margin:0;padding:12px 16px;'
+                "color:#cccccc;font:15px/1.4 'Cascadia Mono',Consolas,monospace;"
+                'white-space:pre-wrap"><span style="color:#13a10e">~/notes/physics</span> '
+                f"$ {command}\n{ansi_html(shown.rstrip())}</pre>"
+            )
+            # a short window: the page photographed whole is as tall as its text
+            page = browser.new_page(viewport={"width": 1100, "height": 100}, device_scale_factor=1)
+            page.set_content(terminal)
+            page.screenshot(path=str(DOCS / name), full_page=True)
+            page.close()
+            written.append(DOCS / name)
         browser.close()
+    return written
 
 
 if __name__ == "__main__":
@@ -339,8 +349,7 @@ if __name__ == "__main__":
     )
     args = ap.parse_args()
     written = [DOCS / "screenshot_page.png", DOCS / "screenshot_window.png"]
-    shoot_git_diff(DOCS / "screenshot_git_diff.png")
-    written.append(DOCS / "screenshot_git_diff.png")
+    written += shoot_git_diffs()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, _ = demo_repo(Path(tmp) / "physics")
         page_file = report(repo, args.assess, args.reassess)  # one for every shot

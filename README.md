@@ -135,22 +135,49 @@ diff and a word diff in place of the HTML report.
 
 ### git diff for Word files
 
-Run once in a repository (`--global`: for every repository of the user):
+git compares a Word file as bytes, so `git diff` says only "Binary files
+differ". Run once in a repository:
 
 ```
 prosediff --setup-git
 ```
 
-Then `git diff`, `git log -p` and `git show` print Word and OpenDocument
-files as Markdown, one paragraph a line, instead of "Binary files differ".
-With `--word-diff=color` git marks the words changed inside each paragraph,
-as below. `git difftool -t prosediff` opens the HTML report of each changed
-file instead, and `git difftool -d -t prosediff` one report for them all.
+It changes only git's settings for that repository, never the files in it,
+and prints each setting it makes:
 
-![A terminal running git diff --word-diff=color HEAD~1 in a repository holding a Word document, free_fall.docx: the document printed as Markdown, headings and paragraphs, each removed word in red and each added word in green, the comments as Markdown spans](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/screenshot_git_diff.png)
+- in `.git/config`, a diff driver, `diff.prosediff.textconv`, that runs
+  `prosediff --to-markdown`: before comparing two versions of a document,
+  git turns each into Markdown text, a paragraph a line, headings as `#`,
+  comments in brackets;
+- in `.git/info/attributes` (not committed, so nobody else's git is
+  changed), the lines `*.docx diff=prosediff` and `*.odt diff=prosediff`,
+  which give that driver the Word and OpenDocument files;
+- in `.git/config`, a difftool, `difftool.prosediff.cmd`, that opens
+  prosediff's HTML report of two versions.
 
+The commits keep the documents as they are: only what git shows changes.
+`prosediff --setup-git --global` does the same for every repository of the
+user, in git's global settings and global attributes file. Running it again
+changes nothing; `git config --unset diff.prosediff.textconv`, `git config
+--unset difftool.prosediff.cmd` and deleting the two lines from the
+attributes file undo it.
+
+Then `git diff`, `git log -p` and `git show` print the changes of a Word or
+OpenDocument file as they print those of code: a line diff, each changed
+paragraph removed (`-`, red) and added again (`+`, green):
+
+![A terminal running git diff HEAD~1 in a repository holding a Word document, free_fall.docx: the header of the diff, then the document as Markdown, unchanged lines plain, each changed paragraph twice, the old one in red after a minus sign, the new one in green after a plus sign](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/screenshot_git_diff.png)
+
+A paragraph is one long line, so a change of one word shows the whole
+paragraph twice. `git diff --word-diff=color` marks the words changed
+inside each paragraph instead, removed in red and added in green:
+
+![The same comparison with git diff --word-diff=color HEAD~1: each paragraph printed once, its removed words in red and its added words in green](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/screenshot_git_word_diff.png)
+
+`git difftool -t prosediff` opens the HTML report of each changed file
+instead, and `git difftool -d -t prosediff` one report for them all.
 [Command line](https://github.com/raffaelemancuso/prosediff/blob/master/docs/cli.md)
-lists every option, and what `--setup-git` changes and how to undo it.
+lists every option.
 
 <!-- interface map: begin -->
 ## Interface: names of the elements
