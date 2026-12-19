@@ -115,7 +115,42 @@ In the window:
 `prosediff-gui OLD.docx NEW.docx` opens the window with two files filled
 in. Every option has a tooltip; [The window](https://github.com/raffaelemancuso/prosediff/blob/master/docs/window.md) describes them
 all. Everything the window does is also on the command line, for scripts
-and git: see [Command line](https://github.com/raffaelemancuso/prosediff/blob/master/docs/cli.md).
+and git: see [Command line](#command-line) below.
+
+## Command line
+
+`prosediff` does on the command line what the window does:
+
+```
+prosediff --files draft_v1.docx draft_v2.docx --open    # two files: the HTML report, opened
+prosediff --folders submitted/ revised/                 # two folders, file by file
+prosediff --git . HEAD~1 HEAD -o review.html            # the last commit of a git repository
+prosediff --files draft_v1.docx draft_v2.docx -o redline.docx   # the new version, each change tracked
+prosediff --files draft_v1.docx draft_v2.docx --assess claude --open   # with Claude Code's assessment
+```
+
+`--assess ollama/qwen3` has a local model assess the changes, nothing
+leaving the computer; `--format diff` and `--format wdiff` write a unified
+diff and a word diff in place of the HTML report.
+
+### git diff for Word files
+
+Run once in a repository (`--global`: for every repository of the user):
+
+```
+prosediff --setup-git
+```
+
+Then `git diff`, `git log -p` and `git show` print Word and OpenDocument
+files as Markdown, one paragraph a line, instead of "Binary files differ".
+With `--word-diff=color` git marks the words changed inside each paragraph,
+as below. `git difftool -t prosediff` opens the HTML report of each changed
+file instead, and `git difftool -d -t prosediff` one report for them all.
+
+![A terminal running git diff --word-diff=color HEAD~1 in a repository holding a Word document, free_fall.docx: the document printed as Markdown, headings and paragraphs, each removed word in red and each added word in green, the comments as Markdown spans](https://raw.githubusercontent.com/raffaelemancuso/prosediff/master/docs/screenshot_git_diff.png)
+
+[Command line](https://github.com/raffaelemancuso/prosediff/blob/master/docs/cli.md)
+lists every option, and what `--setup-git` changes and how to undo it.
 
 <!-- interface map: begin -->
 ## Interface: names of the elements

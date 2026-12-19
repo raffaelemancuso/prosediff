@@ -15,11 +15,19 @@ its drawer, and a paragraph with its marks are photographed apart too
 (screenshot_assessment.png, screenshot_marks.png). Without it, the report
 has neither, a comment pinned, and those two screenshots are left as they
 are.
+A terminal is photographed too (screenshot_git_diff.png): git diff on the
+demo's two Word versions (free_fall_old.docx and free_fall_new.docx, here
+in docs), in a repository set up as prosediff --setup-git sets it.
 """
 
 import argparse
 import hashlib
+import html
 import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from dataclasses import asdict
@@ -30,6 +38,7 @@ from playwright.sync_api import sync_playwright
 
 from prosediff import compare, render
 from prosediff.assess import Annotation, Assessment, AssessRequest
+from prosediff.gitsetup import setup_git
 from prosediff.gui import App, Settings, WindowApi, page_html
 from prosediff.render import assess_comparison
 
@@ -40,6 +49,10 @@ SHOWN_PATH = r"C:\Users\me\notes\physics"
 # The AI's assessment of the demo, kept so the screenshots can be taken again
 # without asking it: the demo it assessed named by a hash of its text.
 CACHE = DOCS / "screenshot_assessment.json"
+# The command the terminal screenshot shows, and the colours git's escape
+# codes take in it (Windows Terminal's Campbell scheme).
+GIT_DIFF = "git diff --word-diff=color HEAD~1"
+SGR = {"1": "font-weight:bold", "31": "color:#e74856", "32": "color:#16c60c", "36": "color:#3a96dd"}
 
 
 def note(text: str, author: str, date: str, cid: int) -> str:
@@ -98,13 +111,19 @@ flat.{note("Add a figure of the speed against time?", "Tom Weber", "2026-09-24",
 """
 
 
-def demo_repo(root: Path) -> tuple[Path, str]:
+def new_repo(root: Path) -> git.Repo:
+    """An empty repository at root, its commits by the demo's author."""
     repo = git.Repo.init(root)
     with repo.config_writer() as cw:
         cw.set_value("user", "name", "Anna Keller")
         cw.set_value("user", "email", "anna@example.org")
         # its own hooks (none), not a global core.hooksPath's (as tests/conftest.py)
         cw.set_value("core", "hooksPath", ".git/hooks")
+    return repo
+
+
+def demo_repo(root: Path) -> tuple[Path, str]:
+    repo = new_repo(root)
     for text, message in ((OLD, "First draft"), (NEW, "Revision after Tom's review")):
         (root / "free_fall.md").write_text(text, encoding="utf-8", newline="\n")
         repo.index.add(["free_fall.md"])
@@ -257,6 +276,61 @@ def shoot_window(repo: Path, out: Path, scale: float = 1, prepare=None, width: i
         browser.close()
 
 
+def word_repo(root: Path) -> Path:
+    """The demo's Word versions committed in turn as free_fall.docx, git set
+    up for documents as prosediff --setup-git sets it."""
+    repo = new_repo(root)
+    versions = ("free_fall_old.docx", "First draft"), ("free_fall_new.docx", "Revision")
+    for name, message in versions:
+        shutil.copyfile(DOCS / name, root / "free_fall.docx")
+        repo.index.add(["free_fall.docx"])
+        repo.index.commit(message)
+    setup_git(root)
+    return root
+
+
+def ansi_html(text: str) -> str:
+    """git's coloured output as HTML, each run of one colour a span."""
+    # shortcut: a code's colour lasts until the next code, as git resets
+    # before each; codes that add to the ones before would need a state.
+    parts = re.split(r"\x1b\[([\d;]*)m", text)
+    out = [html.escape(parts[0])]
+    for codes, run in zip(parts[1::2], parts[2::2], strict=True):
+        style = ";".join(SGR[c] for c in codes.split(";") if c in SGR)
+        run = html.escape(run)
+        out.append(f'<span style="{style}">{run}</span>' if style else run)
+    return "".join(out)
+
+
+def shoot_git_diff(out: Path) -> None:
+    """A terminal showing GIT_DIFF on the demo's two Word versions: the
+    documents as Markdown, a paragraph a line, the words changed coloured."""
+    # git's global and system settings kept out, as in tests/conftest.py
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, sync_playwright() as p:
+        repo = word_repo(Path(tmp) / "physics")
+        shown = subprocess.run(
+            ["git", "-c", "color.ui=always", *GIT_DIFF.split()[1:]],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            check=True,
+            timeout=120,
+        ).stdout.decode("utf-8")
+        terminal = (
+            '<body style="margin:0;background:#0c0c0c"><pre style="margin:0;padding:12px 16px;'
+            "color:#cccccc;font:15px/1.4 'Cascadia Mono',Consolas,monospace;white-space:pre-wrap\">"
+            f'<span style="color:#13a10e">~/notes/physics</span> $ {GIT_DIFF}\n'
+            f"{ansi_html(shown.rstrip())}</pre>"
+        )
+        browser = p.chromium.launch()
+        # a short window: the page photographed whole is as tall as its text
+        page = browser.new_page(viewport={"width": 1100, "height": 100}, device_scale_factor=1)
+        page.set_content(terminal)
+        page.screenshot(path=str(out), full_page=True)
+        browser.close()
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Remake the README screenshots.")
     ap.add_argument("--assess", metavar="AI", help="photograph a real AI assessment by AI too")
@@ -265,6 +339,8 @@ if __name__ == "__main__":
     )
     args = ap.parse_args()
     written = [DOCS / "screenshot_page.png", DOCS / "screenshot_window.png"]
+    shoot_git_diff(DOCS / "screenshot_git_diff.png")
+    written.append(DOCS / "screenshot_git_diff.png")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, _ = demo_repo(Path(tmp) / "physics")
         page_file = report(repo, args.assess, args.reassess)  # one for every shot
