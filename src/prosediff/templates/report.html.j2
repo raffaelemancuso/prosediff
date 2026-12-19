@@ -237,7 +237,8 @@ body.hidemoved tbody.fold-merged { display: none; }
 .summary .switch:hover { background: var(--skip); }
 .summary .switch[aria-pressed="true"] { background: var(--skip);
   box-shadow: inset 0 0 0 1px var(--link); }
-.summary .fold-buttons { gap: 4px; }
+.summary .fold-buttons { display: inline-flex; gap: 4px; margin-left: 4px;
+  align-self: center; }
 .summary [hidden] { display: none; }
 .expand { font: inherit; color: var(--link); background: none;
   border: 0; padding: 0; cursor: pointer; }
@@ -919,6 +920,11 @@ thead.print, .print-note { display: none; }
 {% set n, y = c.counts, c.without_passages %}
 {% set prose = unit_of(c.files, split) != "line" %}
 <div class="summary">
+  {% set linked = units_of(c.files, split) ~ " whose only change is links added or taken off" %}
+  {% set unchanged_buttons %}<button type="button" class="btn switch" data-unchanged aria-pressed="false" aria-label="Unchanged lines" title="Unchanged lines: every fold of unchanged lines opened; off, all folded again"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12M2 14h12M8 4.5v7M5.5 6.5 8 4l2.5 2.5M5.5 9.5 8 12l2.5-2.5"/></svg></button>
+  <button type="button" class="btn switch" data-links aria-pressed="false" aria-label="Link changes" title="Link changes: the {{ linked }} brought out, each alone; off, folded among the unchanged ones"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8"/></svg></button>{% endset %}
+  {% set switches %}<span class="fold-buttons">{% if c.files | length > 1 %}<button type="button" class="btn switch" data-files aria-pressed="true" aria-label="All files open" title="All files open: every file's table shown; off, all closed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h6l2.5 2.5v8.5H5.5z"/><path d="M3 4.5v10h8"/></svg></button>
+  {% endif %}{{ unchanged_buttons }}</span>{% endset %}
   {% if prose or n.changed_lines or n.inserted_lines or n.deleted_lines or n.moved or n.moved_passages %}
   <p class="units">{% if prose %}{{ view_label(split, other) }}{% endif %}
     <span><b>{{ units_of(c.files, split) | capitalize }}:</b>
@@ -927,18 +933,12 @@ thead.print, .print-note { display: none; }
     {{ both(n.deleted_lines, y.deleted_lines) }} deleted,
     {{ n.moved | comma }} moved{% if n.moved_passages %}<span class="pv-on">;
     {{ n.moved_passages | counted("passage") }} moved within or between them</span>{% endif %}{% if paths and c.files | length == 1 %},
-    in {{ paths | join(", ") }}{% endif %}</span></p>
+    in {{ paths | join(", ") }}{% endif %}</span>{% if c.files | length == 1 %}{{ switches }}{% endif %}</p>
+  {% elif c.files | length == 1 %}<p>{{ switches }}</p>
   {% endif %}
-  {% set linked = units_of(c.files, split) ~ " whose only change is links added or taken off" %}
-  {% set unchanged_buttons %}<button type="button" class="btn switch" data-unchanged aria-pressed="false" aria-label="Unchanged lines" title="Unchanged lines: every fold of unchanged lines opened; off, all folded again"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12M2 14h12M8 4.5v7M5.5 6.5 8 4l2.5 2.5M5.5 9.5 8 12l2.5-2.5"/></svg></button>
-  <button type="button" class="btn switch" data-links aria-pressed="false" aria-label="Link changes" title="Link changes: the {{ linked }} brought out, each alone; off, folded among the unchanged ones"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8"/></svg></button>{% endset %}
   {% if c.files | length > 1 %}
   <p class="files-changed"><span>{{ c.files | length | counted("file") }} changed:
-  {{ counts(c, unit_of(c.files, split), units_of(c.files, split) | string) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span></p>
-  <p class="fold-buttons"><button type="button" class="btn switch" data-files aria-pressed="true" aria-label="All files open" title="All files open: every file's table shown; off, all closed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h6l2.5 2.5v8.5H5.5z"/><path d="M3 4.5v10h8"/></svg></button>
-  {{ unchanged_buttons }}</p>
-  {% else %}
-  <p class="fold-buttons">{{ unchanged_buttons }}</p>
+  {{ counts(c, unit_of(c.files, split), units_of(c.files, split) | string) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span>{{ switches }}</p>
   {% endif %}
 </div>
 {% if c.settings %}<p class="summary settings"><b>Settings:</b> {{ c.settings | join(" · ") }}</p>{% endif %}

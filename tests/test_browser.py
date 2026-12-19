@@ -512,7 +512,7 @@ def test_paragraphs_with_only_links_added_stay_folded(browser, tmp_path):
 
     show = hide = page.locator("[data-links]")  # one switch, on and off
     assert show.get_attribute("aria-label") == "Link changes"
-    # the switches on a line of their own, after the counts
+    # the switches at the end of the line of counts
     assert page.locator(".fold-buttons").locator("[data-links]").count() == 1
     assert not link_row.is_visible()
     assert split.locator("tr.fmt-row:not(.links-only)").is_visible()

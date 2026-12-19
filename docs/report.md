@@ -27,7 +27,7 @@
   a Word or OpenDocument file is compared; "whitespace ignored" only with
   `--ignore-whitespace`.
 - **File list** (several files): each file's counts, linked to its table.
-- **Switches**, icons on a line of their own under the counts, each
+- **Switches**, icons at the end of the line of counts, each
   pressed while what it says holds, named by its help on hover: **All
   files open** (several files) opens or closes every file's table;
   **Unchanged lines** opens or closes every fold of unchanged lines at
