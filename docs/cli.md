@@ -118,4 +118,23 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 
 Both run `python -m prosediff` with the Python prosediff was installed with,
 so they work whether or not its scripts are on `PATH`. Running the setup
-again changes nothing; `git config --unset` and the attributes file undo it.
+again changes nothing.
+
+To undo `prosediff --setup-git --global`:
+
+1. Remove the two git settings:
+
+   ```
+   git config --global --remove-section diff.prosediff
+   git config --global --remove-section difftool.prosediff
+   ```
+
+2. Delete the lines `*.docx diff=prosediff` and `*.odt diff=prosediff`
+   from git's global attributes file (the path the setup printed; else the
+   one `git config --global core.attributesFile` prints; else
+   `~/.config/git/attributes`, or `$XDG_CONFIG_HOME/git/attributes` if that
+   variable is set). If the file holds nothing else, delete it.
+3. Check: `git config --global --get-regexp prosediff` prints nothing.
+
+For one repository, run the commands of step 1 in it with `--local` in
+place of `--global`, and delete the two lines from `.git/info/attributes`.
