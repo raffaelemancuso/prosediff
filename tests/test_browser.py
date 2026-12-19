@@ -68,7 +68,7 @@ def test_the_margin_holds_a_card_for_each_comment(page):
     assert "Line 20" in row.inner_text() and row.is_visible()
     # beside its row, level with it
     assert abs(card.bounding_box()["y"] - row.bounding_box()["y"]) < 12
-    assert page.locator(".comment-counter").inner_text() == "1 comment"
+    assert page.locator(".comment-counter").inner_text() == "1"
     # comments are no tooltips: the card says it all
     page.locator("td.code .comment").first.hover()
     assert not page.locator("#tip").is_visible()
@@ -332,7 +332,7 @@ def test_a_card_pins_its_comment_and_the_top_bar_steps_through_them(page):
     card.click()
     assert page.locator("td.code.pinned, .comment.pinned, .card.active").count() == 0
     page.keyboard.press("c")
-    assert page.locator(".comment-counter").inner_text() == "1 / 1 comments"
+    assert page.locator(".comment-counter").inner_text() == "1 / 1"
     assert page.locator(".comment.pinned").count() == 1 and "active" in card.get_attribute("class")
     page.keyboard.press("Escape")
     assert page.locator(".comment.pinned, .card.active").count() == 0
@@ -734,6 +734,43 @@ def test_moved_passages_switch(browser, tmp_path):
     page.keyboard.press("v")
     assert not page.locator("td.left .moved").is_visible()
     assert "moved passage" not in summary.inner_text()
+    page.context.close()
+
+
+def test_hide_moved_switch(browser, tmp_path):
+    """Hide moved (o), off by default, in the top bar: the two rows of a
+    paragraph only moved left out, a paragraph moved and edited still shown,
+    the next/previous change stepping over what is hidden; the choice
+    remembered."""
+    old, new = tmp_path / "a.md", tmp_path / "b.md"
+    still = "This paragraph moves to the end of the text, word for word as it was."
+    edited = "This other paragraph moves as well, and one of its words is changed."
+    rest = ["A first paragraph that stays.", "A second paragraph that stays.", "A third one."]
+    old.write_text("\n\n".join([still, edited, *rest]) + "\n", encoding="utf-8")
+    new.write_text(
+        "\n\n".join([*rest[:2], "A third one, edited.", edited.replace("one", "each"), still])
+        + "\n",
+        encoding="utf-8",
+    )
+    page = open_report(browser, tmp_path, compare_paths(old, new, Options(context=None)))
+    switch = page.locator('[data-toggle="hidemoved"]')
+    pure, kept = page.locator("tr.merely-moved"), page.locator("tr.moved-in:not(.merely-moved)")
+    counter = page.locator(".toolbar .counter")
+    assert switch.is_visible() and switch.get_attribute("aria-pressed") == "false"
+    sync_api.expect(pure).to_have_count(2)
+    assert pure.first.is_visible() and kept.is_visible()
+    before = int(counter.inner_text())
+    page.keyboard.press("o")
+    assert switch.get_attribute("aria-pressed") == "true"
+    assert not pure.first.is_visible() and not pure.last.is_visible() and kept.is_visible()
+    assert int(counter.inner_text()) == before - 2
+    for _ in range(before - 2):  # every stop is a row shown
+        page.keyboard.press("n")
+        assert page.locator("tr.current").is_visible()
+    page.reload()
+    assert switch.get_attribute("aria-pressed") == "true" and not pure.first.is_visible()
+    switch.click()
+    assert pure.first.is_visible() and int(counter.inner_text()) == before
     page.context.close()
 
 

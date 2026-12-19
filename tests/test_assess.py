@@ -247,7 +247,7 @@ def test_the_report_holds_the_assessment(tmp_path):
         "by ollama/qwen3 (qwen3), effort max, from the changes and the new version, in 42 seconds"
         in (html)
     )
-    assert "⚠ 2 problems" in html and '<td class="notes"></td>' in html
+    assert ">⚠ 2</span>" in html and '<td class="notes"></td>' in html
     assert "It marked 2 problems in the text" in html
     assert '<script type="application/json" id="ai-notes-data">' in html
     assert 'data-ai-nav="1"' in html
@@ -548,7 +548,7 @@ def test_the_checks_asked_together_and_shown_in_one_drawer(tmp_path, monkeypatch
     assert html.count('class="verdict-button"') == 1
     assert 'data-check-tab="writing"' in html and 'data-check-tab="citations"' in html
     assert 'data-check-tab="assessment"' not in html
-    assert '"check": "citations"' in html and "⚠ 1 problem" in html
+    assert '"check": "citations"' in html and ">⚠ 1</span>" in html
     # kept, and made again without the AI
     _, assessment, writing, citations = load(done.saved)
     assert writing.verdict == "unlikely"

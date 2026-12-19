@@ -28,6 +28,7 @@ def test_moved_line_is_marked_both_ends_spacing_aside():
         ("moved-in", ["moved from line 1"]),
     ]
     assert (add, rem) == (0, 0)  # a move is neither
+    assert [r.merely_moved for r in rows] == [True, False, True]  # nothing else changed
 
 
 def test_short_lines_are_not_moves():
@@ -51,6 +52,7 @@ def test_edited_line_moved_is_a_move_with_its_changes():
     assert 'changed "almost" to "nearly"' in into.changes
     assert "nearly" in str(into.right) and "<ins" in str(into.right)
     assert (into.words_added, out.words_removed) == (1, 1)
+    assert not (out.merely_moved or into.merely_moved)
     assert (add, rem) == (0, 0)
 
 

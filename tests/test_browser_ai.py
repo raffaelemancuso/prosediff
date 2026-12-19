@@ -93,7 +93,7 @@ def test_problems_marked_by_the_ai(browser, tmp_path):
     page.keyboard.press("Escape")
     # the top bar: those found, in turn, the missing one skipped
     counter = page.locator(".ai-counter")
-    assert counter.inner_text() == "⚠ 3 problems"
+    assert counter.inner_text() == "⚠ 3"
     page.click('[data-ai-nav="1"]')
     assert counter.inner_text() == "⚠ 1 / 3"
     page.keyboard.press("a")
@@ -330,7 +330,7 @@ def test_the_problems_filtered_and_the_fixes_applied_resolved(browser, tmp_path)
     page.locator(".filter-resolved").select_option("no")
     assert shown() == [False, True]
     assert sum(badges.nth(i).is_visible() for i in range(badges.count())) == 1
-    assert page.locator(".filter-count").inner_text().strip() == "· 1 of 2"
+    assert page.locator(".filter-count").inner_text().strip() == "1 of 2"
     page.keyboard.press("Escape")
     page.click("[data-ai-nav='1']")
     page.click("[data-ai-nav='1']")
@@ -384,7 +384,7 @@ def test_the_problems_filtered_by_whether_they_come_with_a_fix(browser, tmp_path
     assert fixed.is_visible() and not advice.is_visible()
     menu.locator(".filter-fix").select_option("no")
     assert advice.is_visible() and not fixed.is_visible()
-    assert page.locator(".filter-count").inner_text().strip() == "· 1 of 2"
+    assert page.locator(".filter-count").inner_text().strip() == "1 of 2"
     page.context.close()
 
 

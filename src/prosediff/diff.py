@@ -237,6 +237,10 @@ class Row:
     # The same number on the two rows of a moved line (0: not moved), for the
     # HTML report to draw a line between them.
     move_pair: int = 0
+    # A moved line's two rows when nothing but its place changed (its words,
+    # spacing aside, and its formatting the same): the HTML report can hide
+    # them.
+    merely_moved: bool = False
     # The passages of the line moved from or to another line (or elsewhere
     # in this one), on each side: mark_moves.
     old_moves: list["MovedSpan"] = field(default_factory=list)
@@ -1411,6 +1415,7 @@ def _make_move(out: Row, into: Row, style: Styler, pair: int = 0) -> None:
             marked := format_marks(into.text, style(out.text), style(into.text))
         ):
             out.left, into.right, into.format_changes = marked
+        out.merely_moved = into.merely_moved = not into.format_changes
         return
     w = word_diff(out.text, into.text, style(out.text), style(into.text))
     out.left, into.right = w.left, w.right

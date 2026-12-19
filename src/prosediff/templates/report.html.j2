@@ -141,9 +141,9 @@ body.unified .col-resizer, body.review .col-resizer { display: none; }
 body.no-notes col.notes, body:not(.margin) col.notes { width: 0 !important; }
 body.no-notes td.notes, body:not(.margin) td.notes,
 body:not(.margin) .col-resizer[data-resize="notes"] { display: none; }
-.toolbar .margin-button, .toolbar .review-button { padding: 3px 10px;
-  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
-.toolbar .margin-button[aria-pressed="false"] { color: var(--muted); }
+/* Hide moved (o): the rows of lines only moved, nothing else changed, left
+   out; moves with edits, comments or problems stay. */
+body.hidemoved tr.merely-moved { display: none; }
 /* The one style of the buttons in the page: link-coloured text, a tint on
    hover, and, pressed, a tinted box ringed in the link colour, as the
    toolbar's switches. */
@@ -502,19 +502,23 @@ footer a { color: inherit; }
 .toolbar .verdict-button:hover, .toolbar .verdict-button[aria-expanded="true"] {
   border-color: var(--link); }
 .toolbar .verdict-button .role { font-size: 12px; }
-.toolbar .review-button[aria-pressed="true"] { background: var(--skip); color: var(--fg);
-  border-color: var(--link); font-weight: 600; }
-.toolbar .comment-counter { color: var(--add); font-weight: 600; min-width: 4em;
+.toolbar .comment-counter { color: var(--add); font-weight: 600; min-width: 3em;
   text-align: center; font-variant-numeric: tabular-nums; }
+.toolbar .comment-nav > .glyph { color: var(--add); }
 .toolbar button[aria-pressed="true"] { font-weight: 700; }
 /* Icon buttons: the view switches, drawn in the text colour; a pressed one
-   sits on a tinted square. */
+   sits on a tinted square. The top bar's own buttons (Margin, Review, Hide
+   moved, and the menus) are icons too, named by their help. */
 .toolbar button.icon { display: inline-flex; padding: 4px; border-radius: 5px; }
-.toolbar button.icon svg, .spacing-icon svg { width: 18px; height: 18px; fill: none;
-  stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.toolbar button.icon svg .fill { fill: currentColor; stroke: none; }
+.toolbar button.icon[hidden] { display: none; }
+.toolbar button.icon svg, .toolbar svg.glyph, .spacing-icon svg { width: 18px; height: 18px;
+  fill: none; flex: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round;
+  stroke-linejoin: round; }
+.toolbar button.icon svg .fill, .toolbar svg.glyph .fill { fill: currentColor; stroke: none; }
+.toolbar svg .move { stroke: var(--move); }
+.toolbar .tools { display: inline-flex; align-items: center; gap: 4px; }
 .spacing-icon { display: inline-flex; color: var(--link); }
-.toolbar button.icon svg .soft { opacity: 0.3; }
+.toolbar button.icon svg .soft, .toolbar svg.glyph .soft { opacity: 0.3; }
 .toolbar button.icon:hover { background: var(--skip); }
 .toolbar button.icon[aria-pressed="true"] { background: var(--skip);
   box-shadow: inset 0 0 0 1px var(--link); }
@@ -522,7 +526,7 @@ footer a { color: inherit; }
 /* The View menu: the switches few use, each named, under the top bar. */
 .toolbar .menu { position: relative; display: inline-flex; }
 .toolbar .menu-button { display: inline-flex; align-items: center; gap: 2px;
-  padding: 3px 6px; border-radius: 5px; }
+  padding: 4px 3px 4px 4px; border-radius: 5px; }
 .toolbar .menu-button:hover, .toolbar .menu-button[aria-expanded="true"] { background: var(--skip); }
 .menu-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 5; display: flex;
   flex-direction: column; gap: 2px; min-width: 16em; padding: 6px; background: var(--panel);
@@ -722,14 +726,15 @@ thead.print, .print-note { display: none; }
   <button type="button" data-nav="1" title="Next change (n)" aria-label="Next change">▶</button></span>
   <span class="comment-nav" role="group" aria-label="Comments" hidden>
     <button type="button" data-comment-nav="-1" title="Previous comment (Shift+C)" aria-label="Previous comment">◀</button>
-    <span class="comment-counter" aria-live="polite" title="Comments: those added or removed since the base, in the margin">0 comments</span>
+    <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10A1.5 1.5 0 0 1 14.5 4v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 2.5v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z"/></svg>
+    <span class="comment-counter" aria-live="polite" title="Comments: those added or removed since the base, in the margin">0</span>
     <button type="button" data-comment-nav="1" title="Next comment (c)" aria-label="Next comment">▶</button></span>
   {% if marks %}<span class="ai-nav" role="group" aria-label="Problems">
     <button type="button" data-ai-nav="-1" title="Previous problem (Shift+A)" aria-label="Previous problem">◀</button>
-    <span class="ai-counter" aria-live="polite" title="Problems: those the AI marked in the text, ⚠ in the text and in the margin">⚠ {{ marked.annotations | length | counted("problem") }}</span>
+    <span class="ai-counter" aria-live="polite" title="Problems: those the AI marked in the text, ⚠ in the text and in the margin">⚠ {{ marked.annotations | length | comma }}</span>
     <button type="button" data-ai-nav="1" title="Next problem (a)" aria-label="Next problem">▶</button></span>{% endif %}
   {% if marks %}<span class="menu">
-    <button type="button" class="menu-button filter-button" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu" title="Problems: which are shown (with a fix or without{% if ai_documents %}, in the download or left out of it, resolved or not{% endif %}), on their cards and in Review; and all the fixes at once">Problems<span class="filter-count"></span><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button type="button" class="menu-button filter-button" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu" aria-label="Problems" title="Problems: which are shown (with a fix or without{% if ai_documents %}, in the download or left out of it, resolved or not{% endif %}), on their cards and in Review; and all the fixes at once"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z"/></svg><span class="filter-count"></span><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
     <div class="menu-panel" id="filter-menu" role="group" aria-label="Problems" hidden>
       <span class="menu-heading">Show</span>
       {% set kinds = marked.annotations | map(attribute="check") | unique | list %}{% if kinds | length > 1 %}<label class="item"><span class="label">Check</span><select class="filter-check" aria-label="Show the marks of one check, or of all">
@@ -744,10 +749,12 @@ thead.print, .print-note { display: none; }
       <button type="button" class="item fixes-all" hidden title="All the AI's fixes undone at once, the original words back on the page and the fixes left out of the documents to download; or, none left made, all made again">↶ Undo all fixes</button>
       {% if ai_documents %}<button type="button" class="item resolve-applied" hidden title="Mark resolved, in the documents to download, the comments of the problems whose fix is already applied (the version with the AI's fixes has it)">✓ Resolve fixes applied</button>{% endif %}
     </div></span>{% endif %}
-  {% if marks or c.comments or (alt and alt.comments) %}<button type="button" class="margin-button" data-toggle="margin" aria-pressed="true" title="Margin: the cards of the comments and the problems beside the text; off, the two versions take its width (g)">Margin</button>{% endif %}
-  <button type="button" class="review-button" data-review aria-pressed="false" title="Review: the changes, the comments and the problems listed, to go through one by one (r)">Review</button>
+  <span class="tools">
+  {% if c.counts.moved or (alt and alt.counts.moved) %}<button type="button" class="icon" data-toggle="hidemoved" aria-pressed="false" aria-label="Hide moved" title="Hide moved: the paragraphs and lines only moved, nothing else changed, left out; moves with edits, comments or problems stay (o)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="move" d="M2 5h8.5M8 2.5 10.5 5 8 7.5M14 11H5.5M8 8.5 5.5 11 8 13.5"/><path d="M2.5 14.5l11-13"/></svg></button>{% endif %}
+  {% if marks or c.comments or (alt and alt.comments) %}<button type="button" class="icon margin-button" data-toggle="margin" aria-pressed="true" aria-label="Margin" title="Margin: the cards of the comments and the problems beside the text; off, the two versions take its width (g)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 2.5v11"/><rect x="10" y="2.5" width="4.5" height="11" class="fill soft"/></svg></button>{% endif %}
+  <button type="button" class="icon review-button" data-review aria-pressed="false" aria-label="Review" title="Review: the changes, the comments and the problems listed, to go through one by one (r)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7.5M7 8h7.5M7 12h7.5M1.5 4l1.2 1.2L5 2.8M1.5 8l1.2 1.2L5 6.8M1.5 12l1.2 1.2L5 10.8"/></svg></button>
   <span class="menu">
-    <button type="button" class="menu-button" aria-haspopup="true" aria-expanded="false" aria-controls="view-menu">View<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button type="button" class="menu-button" aria-haspopup="true" aria-expanded="false" aria-controls="view-menu" aria-label="View" title="View: how the changes are shown (one column, formatted, highlights, spacing, ...)"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2.2"/></svg><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
     <div class="menu-panel" id="view-menu" role="group" aria-label="Views" hidden>
       {% if alt %}<button type="button" class="icon split-switch" data-split-switch aria-pressed="false" aria-label="Compared paragraph by paragraph" title="Paragraphs: shown compared paragraph by paragraph; switch to sentence by sentence (s)"><svg class="paragraphs" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h10M2 6.3h12M2 9.7h12M2 13h7"/></svg><svg class="sentences" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h10"/><circle cx="14" cy="8" r="1.4" class="fill"/></svg><span class="label">Compared by <span class="split-name">Paragraphs</span></span><kbd aria-hidden="true">s</kbd></button>{% endif %}
       <button type="button" class="icon" data-toggle="movelinks" aria-pressed="false" aria-label="Lines between moves" title="Lines between moves: a line from each moved paragraph, and each moved passage, to where it went (l)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5c6 0 6 9 12 9"/><circle cx="2" cy="3.5" r="1.5" class="fill"/><circle cx="14" cy="12.5" r="1.5" class="fill"/></svg><span class="label">Lines between moves</span><kbd aria-hidden="true">l</kbd></button>
@@ -776,12 +783,13 @@ thead.print, .print-note { display: none; }
     </div>
   </span>
   <span class="menu">
-    <button type="button" class="menu-button save-button" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu" title="Save: {% if ai_documents %}the documents with the AI's comments and fixes, and {% endif %}a copy of this report">Save<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button type="button" class="menu-button save-button" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu" aria-label="Save" title="Save: {% if ai_documents %}the documents with the AI's comments and fixes, and {% endif %}a copy of this report"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v8.5M4.5 6.5 8 10l3.5-3.5M2 11v2.5h12V11"/></svg><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
     <div class="menu-panel" id="save-menu" role="group" aria-label="Save" hidden>
       {% for d in ai_documents %}<button type="button" class="item ai-download" data-document="{{ loop.index0 }}" title="{{ d.label }}, to download: {{ d.name }}"><span aria-hidden="true">⤓</span><span class="label">{{ "With AI fixes" if "_with_AI_fixes." in d.name else "Tracked changes" }} .{{ d.fmt }}</span></button>{% endfor %}
       {% if ai_documents %}<hr>{% endif %}
       <button type="button" class="item export-button" title="Export: save a copy of this report, an HTML file of its own, to keep or send; the choices made in it (in the download, resolved, fixes undone) kept in the copy"><span aria-hidden="true">⤓</span><span class="label">Report as HTML</span></button>
     </div>
+  </span>
   </span>
 </div>
 <nav id="review-list" aria-label="Review"></nav>
@@ -985,7 +993,7 @@ thead.print, .print-note { display: none; }
     {% set sign = signs.get(r.kind, ("", "")) %}
     {% if r.only_moved %}{% set sign = (pv("→", sign[0]), "") if r.kind == "delete" else ("", pv("←", sign[1])) %}{% endif %}
     {% set plain = r.without_passages %}
-    <tr class="{{ r.kind }}{% if r.only_moved %} only-moved{% endif %}{% if r.first_of_change %} first-change{% endif %}{% if r.format_changes %} fmt-row{% endif %}"{% if r.anchor %} id="{{ r.anchor }}"{% endif %}{% if r.move_pair %} data-pair="{{ r.move_pair }}"{% endif %}>
+    <tr class="{{ r.kind }}{% if r.only_moved %} only-moved{% endif %}{% if r.merely_moved %} merely-moved{% endif %}{% if r.first_of_change %} first-change{% endif %}{% if r.format_changes %} fmt-row{% endif %}"{% if r.anchor %} id="{{ r.anchor }}"{% endif %}{% if r.move_pair %} data-pair="{{ r.move_pair }}"{% endif %}>
       {{ cells(f, r, "left", spoken, sign[0], plain) }}
       {{ cells(f, r, "right", spoken, sign[1], plain) }}
       {%- if notes %}<td class="notes"></td>{% endif %}
@@ -1094,9 +1102,26 @@ thead.print, .print-note { display: none; }
   }
   // The changes of what is shown: the whole report, or, when it holds both
   // splits, the one shown.
+  // The stops of the next and previous change in root: each run of changed
+  // rows at its first row shown (Hide moved leaves out the rows only moved).
+  var CHANGED = ["delete", "insert", "replace", "moved-out", "moved-in"];
+  function isChanged(row) {
+    return CHANGED.some(function (k) { return row.classList.contains(k); });
+  }
+  function changeStops(root) {
+    var hide = document.body.classList.contains("hidemoved"), stops = [];
+    root.querySelectorAll("tr.first-change").forEach(function (row) {
+      while (hide && row && row.classList.contains("merely-moved")) {
+        row = row.nextElementSibling;
+        if (row && (row.classList.contains("first-change") || !isChanged(row))) row = null;
+      }
+      if (row) stops.push(row);
+    });
+    return stops;
+  }
   function refreshChanges() {
     var root = shownRoot();
-    changes = Array.prototype.slice.call(root.querySelectorAll("tr.first-change"));
+    changes = changeStops(root);
     current = -1;
     counter.textContent = fmt(changes.length);
     counter.dataset.help = counted(changes.length, "change");
@@ -1153,6 +1178,11 @@ thead.print, .print-note { display: none; }
     if (name === "formats" && on) unfoldFormats();
     var b = document.querySelector('[data-toggle="' + name + '"]');
     if (b) b.setAttribute("aria-pressed", on ? "true" : "false");
+    if (name === "hidemoved") {  // the changes to go through, and the layout, are others
+      refreshChanges();
+      document.dispatchEvent(new Event("prosediff-layout"));
+      if (reviewing) setReview(true);
+    }
   }
   // The same, chosen: the browser remembers it.
   function setView(name, on) {
@@ -1195,6 +1225,9 @@ thead.print, .print-note { display: none; }
   // Formatted text and formatting changes are on by default, the other
   // views off; a choice the
   // browser remembers wins.
+  // (Hide moved, off by default, is set up at the end, once the cards and
+  // the problems' marks are in place.)
+  var hideMoved = document.querySelector('[data-toggle="hidemoved"]');
   var VIEW_DEFAULT = { unified: false, formatted: true, formats: true,
                        movelinks: false, passages: false, highlights: true, margin: true,
                        numbered: true };
@@ -1405,6 +1438,7 @@ thead.print, .print-note { display: none; }
                  c: function () { goComment(1); }, C: function () { goComment(-1); },
                  r: function () { setReview(!reviewing); },
                  g: function () { toggle("margin"); },
+                 o: function () { if (hideMoved && !hideMoved.hidden) toggle("hidemoved"); },
                  j: function () { if (reviewing) stepReview(1); },
                  k: function () { if (reviewing) stepReview(-1); },
                  s: function () { if (splitSwitch) flipSplit(); },
@@ -1999,7 +2033,7 @@ thead.print, .print-note { display: none; }
     commentCurrent = null;
     if (!commentNav) return;
     commentNav.hidden = !n;
-    commentCounter.textContent = counted(n, "comment");
+    commentCounter.textContent = fmt(n);
   }
   countComments();
   document.addEventListener("prosediff-layout", countComments);
@@ -2017,7 +2051,7 @@ thead.print, .print-note { display: none; }
     var mark = markOf(commentCurrent);
     reveal(commentCurrent);
     if (mark && !(pinned && pinned.mark === mark)) pinMark(mark);
-    commentCounter.textContent = fmt(at + 1) + " / " + fmt(list.length) + " comments";
+    commentCounter.textContent = fmt(at + 1) + " / " + fmt(list.length);
   }
   document.addEventListener("click", function (e) {
     var nav = e.target.closest("[data-comment-nav]");
@@ -2215,7 +2249,7 @@ thead.print, .print-note { display: none; }
         ? fmt(shown) + " of " + fmt(aiNotes.length) : fmt(aiNotes.length));
     }
     var count = document.querySelector(".filter-count");
-    if (count) count.textContent = shown < aiNotes.length ? " · " + fmt(shown) + " of " + fmt(aiNotes.length) : "";
+    if (count) count.textContent = shown < aiNotes.length ? fmt(shown) + " of " + fmt(aiNotes.length) : "";
     var button = document.querySelector(".resolve-applied");
     if (button) {
       var open = aiNotes.filter(function (note, k) { return fixDone(k) && !resolvedNotes[k]; });
@@ -2680,7 +2714,7 @@ thead.print, .print-note { display: none; }
         add({ kind: "assessment", id: s.dataset.check, name: name }, "", name);
       });
     }
-    var rows = Array.prototype.slice.call(root.querySelectorAll("tr.first-change"));
+    var rows = changeStops(root);
     if (rows.length) {
       reviewList.appendChild(el("h3", null, "Changes · " + fmt(rows.length)));
       rows.forEach(function (row) { add({ kind: "change", row: row }, rowLabel(row), changeWhat(row)); });
@@ -3213,6 +3247,22 @@ thead.print, .print-note { display: none; }
   }
   inApp();
   window.addEventListener("pywebviewready", inApp);
+
+  // Hide moved (o): a move whose rows hold a comment or a problem is more
+  // than a move, and stays shown, both its ends; no move left to hide, no
+  // switch. Off by default; the browser remembers a choice.
+  document.querySelectorAll("tr.merely-moved").forEach(function (row) {
+    if (!row.querySelector(".card, .ai-mark, .comment.new, .comment.removed")) return;
+    row.classList.remove("merely-moved");
+    if (row.dataset.pair) {
+      row.closest("table").querySelectorAll('tr[data-pair="' + row.dataset.pair + '"]')
+        .forEach(function (r) { r.classList.remove("merely-moved"); });
+    }
+  });
+  if (hideMoved) {
+    hideMoved.hidden = !document.querySelector("tr.merely-moved");
+    if (!hideMoved.hidden && stored("hidemoved") === "1") applyView("hidemoved", true);
+  }
 })();
 </script>
 </body>

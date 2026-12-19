@@ -92,14 +92,22 @@ Moved passages are always found but shown only with the "Moved passages"
 switch (`v`), off by default; then each is removed in one place and added
 in the other. See [Moved text](moves.md).
 
+**Hide moved** (`o`, the crossed-out arrows in the top bar), off by
+default, leaves out the paragraphs and lines only moved: their words and
+formatting unchanged, no comment or problem on them. Moves with edits stay,
+and the ◀ ▶ of the changes step over what is hidden. The switch shows only
+when the report has such a move.
+
 ## Top bar and keys
 
 The top bar stays in view; hovering an item shows its key. The browser
 remembers the views, the spacing and the column widths. On it: the title,
-the AI's verdicts, the ◀ ▶ of the changes, the comments and the problems,
-then **Problems** (which are shown, and the fixes all at once), **Margin**,
-**Review**, **View** (how the comparison is shown) and **Save** (the
-documents to download and the report itself).
+the AI's verdicts, the ◀ ▶ of the changes, the comments (💬 and their
+count) and the problems (⚠), then, as icons named by their help,
+**Problems** (a funnel: which are shown, and the fixes all at once),
+**Hide moved**, **Margin**, **Review**, **View** (an eye: how the
+comparison is shown) and **Save** (a download arrow: the documents to
+download and the report itself).
 
 **Save > Report as HTML** saves a copy of the report, an HTML file of its
 own to keep or send: downloaded from a browser, saved where a dialog says
@@ -117,6 +125,7 @@ opens with them wherever no choices of its own were kept.
 | `s` | Paragraph or sentence view (`--split both`; View menu) | |
 | `l` | Lines joining each move's two places (View menu) | off |
 | `v` | Moved passages (View menu) | off |
+| `o` | Hide moved: paragraphs and lines only moved left out | off |
 | `u` | One column, old above new (View menu) | off |
 | `g` | Margin | shown |
 | `h` | Change highlights (View menu) | on |
