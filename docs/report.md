@@ -13,7 +13,9 @@
   citations. Each check's marks are in the text, their cards naming the
   check; **Problems > Show > Check** shows one check's only. See
   [AI assessment](ai_assessment.md).
-- **Summary line**: the counts of changes and, for prose, the view as an
+- **Summary line**: the counts of changes (in paragraphs or sentences for
+  prose, lines for other text, "lines and paragraphs" when both are
+  compared) and, for prose, the view as an
   icon: a block of lines for the paragraph view, a line ending in a full
   stop for the sentence view (the icons of the View menu). With
   `--split both` the other view's icon is a button that switches to it
@@ -25,14 +27,15 @@
   a Word or OpenDocument file is compared; "whitespace ignored" only with
   `--ignore-whitespace`.
 - **File list** (several files): each file's counts, linked to its table.
-- **Buttons**, on a line of their own under the counts: **Expand all** and
-  **Collapse all** (several files) open and close every file's table;
-  **Show unchanged** and **Hide unchanged** open and close every fold of
-  unchanged lines at once; **Show link changes** and **Hide link changes**
-  bring out, or fold back, the unchanged paragraphs whose only change is
-  links added or taken off (e.g. citations linked to Zotero). Those
-  paragraphs stay folded by default, even with **Formatting changes** on,
-  which brings out the paragraphs with any other formatting change.
+- **Switches**, icons on a line of their own under the counts, each
+  pressed while what it says holds, named by its help on hover: **All
+  files open** (several files) opens or closes every file's table;
+  **Unchanged lines** opens or closes every fold of unchanged lines at
+  once; **Link changes** brings out, or folds back, the unchanged
+  paragraphs whose only change is links added or taken off (e.g.
+  citations linked to Zotero). Those paragraphs stay folded by default,
+  even with **Formatting changes** on, which brings out the paragraphs
+  with any other formatting change.
 - **File tables**: old beside new, collapsible, the header sticking under
   the top bar (▾ open, ▸ closed). Long lines wrap. Unchanged lines beyond
   the context fold into a "▸ show N unchanged lines" bar, which opens and
@@ -65,7 +68,8 @@
 ## Comments and problems
 
 The margin holds a card for each comment and each problem the AI marked,
-beside its paragraph. A comment's card gives its status (new or removed),
+beside its paragraph; a file with no card has no margin, its two versions
+taking the width. A comment's card gives its status (new or removed),
 author, date and formatted text; a problem's card, what is wrong and the
 fix proposed. A paragraph with a card is never folded away. Comments
 marked resolved in Word or LibreOffice, and their replies, have no card
@@ -95,14 +99,18 @@ in the other. See [Moved text](moves.md).
 **Hide moved** (`o`, the crossed-out arrows in the top bar), off by
 default, leaves out the paragraphs and lines only moved: their words and
 formatting unchanged, no comment or problem on them. Moves with edits stay,
-and the ◀ ▶ of the changes step over what is hidden. The switch shows only
-when the report has such a move.
+and the ◀ ▶ of the changes step over what is hidden. What stood around
+those moves only goes too: the unchanged lines and heading bars between
+two folds, the second fold joined to the first, which then counts and
+opens the unchanged lines of both. The switch shows only when the report
+has such a move.
 
 ## Top bar and keys
 
 The top bar stays in view; hovering an item shows its key. The browser
 remembers the views, the spacing and the column widths. On it: the title,
-the AI's verdicts, the ◀ ▶ of the changes, the comments (💬 and their
+the AI's verdicts, the ◀ ▶ of the changes (± and their count), the
+comments (💬 and their
 count) and the problems (⚠), then, as icons named by their help,
 **Problems** (a funnel: which are shown, and the fixes all at once),
 **Hide moved**, **Margin**, **Review**, **View** (an eye: how the

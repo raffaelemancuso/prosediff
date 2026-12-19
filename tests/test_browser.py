@@ -160,10 +160,16 @@ def test_files_listed_and_opened_and_closed_all_at_once(browser, tmp_path):
     page = open_report(browser, tmp_path, compare_paths(old, new))
     assert page.locator("nav a").all_inner_texts() == ["a.md", "b.md"]
     assert "2 files changed" in page.inner_text(".files-changed")
-    page.click('[data-files="close"]')
+    switch = page.locator("[data-files]")  # one switch: all files open, or all closed
+    assert switch.get_attribute("aria-pressed") == "true"
+    switch.click()
     assert page.evaluate("[...document.querySelectorAll('details.file')].every(d => !d.open)")
-    page.click('[data-files="open"]')
+    assert switch.get_attribute("aria-pressed") == "false"
+    page.locator("details.file > summary").first.click()  # one opened: not all
+    assert switch.get_attribute("aria-pressed") == "false"
+    switch.click()
     assert page.evaluate("[...document.querySelectorAll('details.file')].every(d => d.open)")
+    assert switch.get_attribute("aria-pressed") == "true"
 
 
 def test_view_menu_opens_and_closes(page):
@@ -504,10 +510,10 @@ def test_paragraphs_with_only_links_added_stay_folded(browser, tmp_path):
     def folds():
         return [f.replace("show ", "") for f in split.locator(".expand").all_inner_texts()]
 
-    show, hide = page.locator('[data-links="show"]'), page.locator('[data-links="hide"]')
-    assert show.inner_text() == "Show link changes" and hide.inner_text() == "Hide link changes"
-    # the buttons on a line of their own, after the counts
-    assert page.locator(".fold-buttons").locator('[data-links="show"]').count() == 1
+    show = hide = page.locator("[data-links]")  # one switch, on and off
+    assert show.get_attribute("aria-label") == "Link changes"
+    # the switches on a line of their own, after the counts
+    assert page.locator(".fold-buttons").locator("[data-links]").count() == 1
     assert not link_row.is_visible()
     assert split.locator("tr.fmt-row:not(.links-only)").is_visible()
     assert folds()[:2] == ["⋯ 12 unchanged lines", "⋯ 16 unchanged lines"]
@@ -526,14 +532,16 @@ def test_paragraphs_with_only_links_added_stay_folded(browser, tmp_path):
 
 
 def test_show_and_hide_all_unchanged_lines(browser, tmp_path):
-    """Show unchanged opens every fold, Hide unchanged closes them all; both
-    are drawn as buttons, as are Expand all and Collapse all."""
+    """Unchanged lines, a switch drawn as an icon, opens every fold, and
+    closes them all again; pressed only while all are open."""
     page = open_report(browser, tmp_path, compare_paths(*folded_docx(tmp_path)))
     split = page.locator("main")
-    show, hide = page.locator('[data-unchanged="show"]'), page.locator('[data-unchanged="hide"]')
-    assert show.inner_text() == "Show unchanged" and hide.inner_text() == "Hide unchanged"
-    assert show.evaluate("e => getComputedStyle(e).borderTopStyle") == "solid"
+    show = hide = page.locator("[data-unchanged]")
+    assert show.get_attribute("aria-label") == "Unchanged lines"
+    assert show.locator("svg").count() == 1 and show.inner_text() == ""
+    assert show.get_attribute("aria-pressed") == "false"
     show.click()
+    assert show.get_attribute("aria-pressed") == "true"
     assert page.locator("tbody[hidden]").count() == 0
     assert split.get_by_text("Line 11 of the text.").first.is_visible()
     assert all(
@@ -542,21 +550,22 @@ def test_show_and_hide_all_unchanged_lines(browser, tmp_path):
             "bs => bs.map(b => b.getAttribute('aria-expanded'))"
         )
     )
+    split.locator(".expand").first.click()  # one fold closed: not all open
+    assert show.get_attribute("aria-pressed") == "false"
+    split.locator(".expand").first.click()
     hide.click()
     assert not split.get_by_text("Line 11 of the text.").first.is_visible()
     assert split.locator("tr.fmt-row").first.is_visible()  # a row brought out stays out
     page.context.close()
-    # with several files, Expand all and Collapse all are buttons as well
+    # with several files, the switch of all the files open is an icon as well
     old, new = tmp_path / "o", tmp_path / "n"
     for side, text in ((old, "One.\n"), (new, "Two.\n")):
         side.mkdir()
         (side / "a.md").write_text(text, encoding="utf-8")
         (side / "b.md").write_text(text, encoding="utf-8")
     page = open_report(browser, tmp_path, compare_paths(old, new))
-    for which in ("open", "close"):
-        b = page.locator(f'[data-files="{which}"]')
-        assert b.evaluate("e => getComputedStyle(e).borderTopStyle") == "solid"
-    assert not page.locator('[data-unchanged="show"]').is_visible()  # no fold to open
+    assert page.locator("[data-files]").locator("svg").count() == 1
+    assert not page.locator("[data-unchanged]").is_visible()  # no fold to open
     page.context.close()
 
 
@@ -564,7 +573,7 @@ def test_line_numbers_line_up(browser, tmp_path):
     """The numbers of the gutter end in one column, whether or not their line
     has a sign (~, +, −) and whether or not it came out of a fold."""
     page = open_report(browser, tmp_path, compare_paths(*folded_docx(tmp_path)))
-    page.locator('[data-unchanged="show"]').click()
+    page.locator("[data-unchanged]").click()
     ends = page.locator("main td.no.l").evaluate_all("""tds => tds.filter(td => td.offsetParent)
       .map(td => [...td.childNodes].find(n => n.nodeType === 3 && /\\d/.test(n.textContent)))
       .filter(Boolean).map(n => { const r = document.createRange(); r.selectNode(n);
@@ -771,6 +780,75 @@ def test_hide_moved_switch(browser, tmp_path):
     assert switch.get_attribute("aria-pressed") == "true" and not pure.first.is_visible()
     switch.click()
     assert pure.first.is_visible() and int(counter.inner_text()) == before
+    page.context.close()
+
+
+def test_hide_moved_joins_the_folds_around_a_move(browser, tmp_path):
+    """Hide moved leaves out the rows around a move hidden, and the fold
+    after it is joined to the fold before: one fold counting both runs of
+    unchanged lines, opening them all, the moved paragraph still hidden;
+    switched off, the two folds come back."""
+    old, new = tmp_path / "a.md", tmp_path / "b.md"
+    move = "This paragraph moves into the middle of the text, word for word."
+    a = [f"Paragraph A{i} stays where it is." for i in range(5)]
+    b = [f"Paragraph B{i} stays where it is." for i in range(5)]
+    old.write_text("\n\n".join([move, *a, *b, "The last one."]) + "\n", encoding="utf-8")
+    new.write_text("\n\n".join([*a, move, *b, "The last one, edited."]) + "\n", encoding="utf-8")
+    page = open_report(browser, tmp_path, compare_paths(old, new, Options(context=0)))
+    folds = page.locator(".expand")
+
+    def shown():  # the folds shown, as they read
+        return folds.evaluate_all(
+            "bs => bs.filter(b => b.offsetParent).map(b => b.textContent.replace('show ', ''))"
+        )
+
+    assert shown() == ["⋯ 5 unchanged lines", "⋯ 5 unchanged lines"]
+    page.keyboard.press("o")
+    assert shown() == ["⋯ 10 unchanged lines"]
+    folds.first.click()
+    assert page.get_by_text("Paragraph A0").first.is_visible()
+    assert page.get_by_text("Paragraph B4").first.is_visible()
+    assert not page.locator("tr.merely-moved").first.is_visible()
+    assert "hide 10 unchanged lines" in folds.first.inner_text()
+    folds.first.click()
+    assert not page.get_by_text("Paragraph B4").first.is_visible()
+    page.keyboard.press("o")
+    assert shown() == ["⋯ 5 unchanged lines", "⋯ 5 unchanged lines"]
+    page.context.close()
+
+
+def test_margin_only_beside_files_with_cards(browser, tmp_path):
+    """Of two files, only the one with a comment has a margin; the other's
+    two versions take the whole width."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    (old / "a.md").write_text("A line of the text.\n", encoding="utf-8")
+    (new / "a.md").write_text(f"A line of the text.{NOTE}\n", encoding="utf-8")
+    (old / "b.md").write_text("Another line.\n", encoding="utf-8")
+    (new / "b.md").write_text("Another line, changed.\n", encoding="utf-8")
+    page = open_report(browser, tmp_path, compare_paths(old, new, Options(context=None)))
+    tables = page.locator("details.file table")
+    with_card, without = tables.nth(0), tables.nth(1)
+    assert with_card.locator("td.notes").first.is_visible()
+    assert not without.locator("td.notes").first.is_visible()
+    width = without.bounding_box()["width"]
+    code = without.locator("td.code").evaluate_all("tds => tds.map(t => t.offsetWidth)")
+    assert sum(code[:2]) > 0.8 * width  # the text, not an empty margin, takes the width
+    page.context.close()
+
+
+def test_units_of_prose_and_plain_text_together(browser, tmp_path):
+    """Prose and plain text compared together: the counts say lines and
+    paragraphs, not lines alone."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    for side, text in ((old, "One.\n"), (new, "Two.\n")):
+        side.mkdir()
+        (side / "a.md").write_text(text, encoding="utf-8")
+        (side / "b.txt").write_text(text, encoding="utf-8")
+    page = open_report(browser, tmp_path, compare_paths(old, new))
+    assert page.inner_text(".units").startswith("Lines and paragraphs:")
+    assert "lines and paragraphs," in page.inner_text(".files-changed")
     page.context.close()
 
 

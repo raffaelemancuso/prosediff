@@ -141,9 +141,17 @@ body.unified .col-resizer, body.review .col-resizer { display: none; }
 body.no-notes col.notes, body:not(.margin) col.notes { width: 0 !important; }
 body.no-notes td.notes, body:not(.margin) td.notes,
 body:not(.margin) .col-resizer[data-resize="notes"] { display: none; }
+/* A file with no card has no margin: its two versions take the width. */
+table.no-cards col.notes { width: 0 !important; }
+table.no-cards td.notes, table.no-cards thead th:nth-child(3) { display: none; }
 /* Hide moved (o): the rows of lines only moved, nothing else changed, left
    out; moves with edits, comments or problems stay. */
 body.hidemoved tr.merely-moved { display: none; }
+/* ... and what stood around those moves only (tidyMoves): the rows of a run
+   between two folds whose only changes are hidden moves, and the fold after
+   it, joined to the fold before, which opens both. */
+body.hidemoved tbody.orphan:not(.context-shown) > tr.moved-context,
+body.hidemoved tbody.fold-merged { display: none; }
 /* The one style of the buttons in the page: link-coloured text, a tint on
    hover, and, pressed, a tinted box ringed in the link colour, as the
    toolbar's switches. */
@@ -221,11 +229,15 @@ body.hidemoved tr.merely-moved { display: none; }
 .summary { color: var(--muted); margin-bottom: 12px; }
 .summary p { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: baseline;
   gap: 4px 8px; }
-/* The summary's buttons (Expand all, Show unchanged, ...) drawn as buttons:
-   a box with a border, not link-coloured text. */
-.summary .pill { color: var(--fg); background: var(--panel); border: 1px solid var(--border);
-  padding: 1px 10px; border-radius: 6px; }
-.summary .pill:hover { background: var(--skip); }
+/* The summary's switches (all files open, unchanged lines, link changes):
+   icons, as the top bar's, a pressed one on a tinted square. */
+.summary .switch { display: inline-flex; padding: 4px; border-radius: 5px; color: var(--link); }
+.summary .switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.summary .switch:hover { background: var(--skip); }
+.summary .switch[aria-pressed="true"] { background: var(--skip);
+  box-shadow: inset 0 0 0 1px var(--link); }
+.summary .fold-buttons { gap: 4px; }
 .summary [hidden] { display: none; }
 .expand { font: inherit; color: var(--link); background: none;
   border: 0; padding: 0; cursor: pointer; }
@@ -516,6 +528,8 @@ footer a { color: inherit; }
   stroke-linejoin: round; }
 .toolbar button.icon svg .fill, .toolbar svg.glyph .fill { fill: currentColor; stroke: none; }
 .toolbar svg .move { stroke: var(--move); }
+.toolbar svg .plus { stroke: var(--add); }
+.toolbar svg .minus { stroke: var(--rem); }
 .toolbar .tools { display: inline-flex; align-items: center; gap: 4px; }
 .spacing-icon { display: inline-flex; color: var(--link); }
 .toolbar button.icon svg .soft, .toolbar svg.glyph .soft { opacity: 0.3; }
@@ -722,6 +736,7 @@ thead.print, .print-note { display: none; }
   <span class="spacer"></span>
   <span class="group" role="group" aria-label="Changes">
   <button type="button" data-nav="-1" title="Previous change (p)" aria-label="Previous change">◀</button>
+  <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path class="plus" d="M5 1.5v6M2 4.5h6"/><path class="minus" d="M8 12.5h6"/><path d="M12.5 2 3.5 14" class="soft"/></svg>
   <span class="counter" aria-live="polite" title="{{ c.change_count | counted("change") }}">{{ c.change_count | comma }}</span>
   <button type="button" data-nav="1" title="Next change (n)" aria-label="Next change">▶</button></span>
   <span class="comment-nav" role="group" aria-label="Comments" hidden>
@@ -854,20 +869,24 @@ thead.print, .print-note { display: none; }
 
 {# The counts of a file or a comparison, its lines called by unit (a
    paragraph, a sentence or a line: unit_of). #}
-{% macro counts(x, unit) -%}
-{% set n, y = x.counts, x.without_passages %}
-<span class="add" title="{{ unit }}s added">+{{ both(n.additions, y.additions) }}</span>
-<span class="rem" title="{{ unit }}s removed">−{{ both(n.deletions, y.deletions) }}</span>
-<span class="role">{{ unit }}s,</span>
+{% macro counts(x, unit, units=none) -%}
+{% set n, y = x.counts, x.without_passages %}{% set units = units or unit ~ "s" %}
+<span class="add" title="{{ units }} added">+{{ both(n.additions, y.additions) }}</span>
+<span class="rem" title="{{ units }} removed">−{{ both(n.deletions, y.deletions) }}</span>
+<span class="role">{{ units }},</span>
 <span class="add" title="words added">+{{ both(n.words_added, y.words_added) }}</span>
 <span class="rem" title="words removed">−{{ both(n.words_removed, y.words_removed) }}</span>
-<span class="role">words{% if n.moved %}, {{ n.moved | counted("moved " ~ unit) }}{% endif %}{% if n.moved_passages %}<span class="pv-on">, {{ n.moved_passages | counted("moved passage") }}</span>{% endif %}</span>
+<span class="role">words{% if n.moved %}, {{ n.moved | counted("moved " ~ unit) if units == unit ~ "s" else (n.moved | comma) ~ " moved " ~ units }}{% endif %}{% if n.moved_passages %}<span class="pv-on">, {{ n.moved_passages | counted("moved passage") }}</span>{% endif %}</span>
 {%- endmacro %}
 
 {# What a line is in files: a paragraph or a sentence of prose, when all
    are prose, or else a line. #}
 {% macro unit_of(files, split) -%}
 {% if files and files | selectattr("markdown") | list | length == files | length %}{{ "sentence" if split == "sentence" else "paragraph" }}{% else %}line{% endif %}
+{%- endmacro %}
+{# The same, plural: "lines and paragraphs" when files hold both. #}
+{% macro units_of(files, split) -%}
+{% set u = unit_of(files, split) | string %}{% if u == "line" and files | selectattr("markdown") | list %}lines and {{ "sentences" if split == "sentence" else "paragraphs" }}{% else %}{{ u }}s{% endif %}
 {%- endmacro %}
 
 {# Which view this is: prose compared paragraph by paragraph (a block of
@@ -902,7 +921,7 @@ thead.print, .print-note { display: none; }
 <div class="summary">
   {% if prose or n.changed_lines or n.inserted_lines or n.deleted_lines or n.moved or n.moved_passages %}
   <p class="units">{% if prose %}{{ view_label(split, other) }}{% endif %}
-    <span><b>{{ (unit_of(c.files, split) ~ "s") | capitalize }}:</b>
+    <span><b>{{ units_of(c.files, split) | capitalize }}:</b>
     {{ n.changed_lines | comma }} changed,
     {{ both(n.inserted_lines, y.inserted_lines) }} inserted,
     {{ both(n.deleted_lines, y.deleted_lines) }} deleted,
@@ -910,16 +929,13 @@ thead.print, .print-note { display: none; }
     {{ n.moved_passages | counted("passage") }} moved within or between them</span>{% endif %}{% if paths and c.files | length == 1 %},
     in {{ paths | join(", ") }}{% endif %}</span></p>
   {% endif %}
-  {% set linked = unit_of(c.files, split) ~ "s whose only change is links added or taken off" %}
-  {% set unchanged_buttons %}<button type="button" class="btn pill" data-unchanged="show">Show unchanged</button>
-  <button type="button" class="btn pill" data-unchanged="hide">Hide unchanged</button>
-  <button type="button" class="btn pill" data-links="show" title="Show the {{ linked }}">Show link changes</button>
-  <button type="button" class="btn pill" data-links="hide" title="Fold the {{ linked }} among the unchanged ones">Hide link changes</button>{% endset %}
+  {% set linked = units_of(c.files, split) ~ " whose only change is links added or taken off" %}
+  {% set unchanged_buttons %}<button type="button" class="btn switch" data-unchanged aria-pressed="false" aria-label="Unchanged lines" title="Unchanged lines: every fold of unchanged lines opened; off, all folded again"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12M2 14h12M8 4.5v7M5.5 6.5 8 4l2.5 2.5M5.5 9.5 8 12l2.5-2.5"/></svg></button>
+  <button type="button" class="btn switch" data-links aria-pressed="false" aria-label="Link changes" title="Link changes: the {{ linked }} brought out, each alone; off, folded among the unchanged ones"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8"/></svg></button>{% endset %}
   {% if c.files | length > 1 %}
   <p class="files-changed"><span>{{ c.files | length | counted("file") }} changed:
-  {{ counts(c, unit_of(c.files, split)) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span></p>
-  <p class="fold-buttons"><button type="button" class="btn pill" data-files="open">Expand all</button>
-  <button type="button" class="btn pill" data-files="close">Collapse all</button>
+  {{ counts(c, unit_of(c.files, split), units_of(c.files, split) | string) }}{% if paths %}, in {{ paths | join(", ") }}{% endif %}</span></p>
+  <p class="fold-buttons"><button type="button" class="btn switch" data-files aria-pressed="true" aria-label="All files open" title="All files open: every file's table shown; off, all closed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h6l2.5 2.5v8.5H5.5z"/><path d="M3 4.5v10h8"/></svg></button>
   {{ unchanged_buttons }}</p>
   {% else %}
   <p class="fold-buttons">{{ unchanged_buttons }}</p>
@@ -1179,6 +1195,7 @@ thead.print, .print-note { display: none; }
     var b = document.querySelector('[data-toggle="' + name + '"]');
     if (b) b.setAttribute("aria-pressed", on ? "true" : "false");
     if (name === "hidemoved") {  // the changes to go through, and the layout, are others
+      tidyMoves();
       refreshChanges();
       document.dispatchEvent(new Event("prosediff-layout"));
       if (reviewing) setReview(true);
@@ -1245,6 +1262,72 @@ thead.print, .print-note { display: none; }
     var button = fold.querySelector(".expand");
     button.setAttribute("aria-expanded", open ? "true" : "false");
     button.querySelector(".verb").textContent = open ? "hide " : "show ";
+    if (fold.classList.contains("fold-joined")) joined(fold).forEach(function (tb) {
+      if (tb.classList.contains("fold")) unfold(tb, open);
+      else tb.classList.toggle("context-shown", open);
+    });
+    syncSwitches();
+  }
+  // Hide moved also leaves out what stood around the moves only: a run of
+  // rows between two folds whose only changes are hidden moves (its
+  // unchanged rows and heading bars), and the fold after it, joined to the
+  // fold before: that one counts all their unchanged lines and opens them.
+  function foldBody(tb) {  // a fold's bar or its rows, or a row left out
+    var prev = tb.previousElementSibling;
+    return tb.classList.contains("fold") || tb.classList.contains("unfolded") ||
+      !!(prev && prev.classList.contains("fold")) || !!tb.querySelector("tr.skip");
+  }
+  // What a fold opens with it: the runs hidden after it, and the folds
+  // after those.
+  function joined(head) {
+    var out = [], tb = head.nextElementSibling && head.nextElementSibling.nextElementSibling;
+    while (tb && tb.classList.contains("orphan")) {
+      out.push(tb);
+      var f = tb.nextElementSibling;
+      if (!f || !f.classList.contains("fold")) break;
+      out.push(f);
+      tb = f.nextElementSibling && f.nextElementSibling.nextElementSibling;
+    }
+    return out;
+  }
+  function setFoldCount(fold, n) {
+    foldText(fold, n);
+    fold.querySelector(".verb").textContent = fold.classList.contains("open") ? "hide " : "show ";
+  }
+  function tidyMoves() {
+    document.querySelectorAll("tbody.fold-joined").forEach(function (f) {
+      f.classList.remove("fold-joined");
+      setFoldCount(f, f.nextElementSibling.rows.length);
+    });
+    ["moved-context", "orphan", "context-shown", "fold-merged"].forEach(unmarkAll);
+    if (!document.body.classList.contains("hidemoved")) return;
+    document.querySelectorAll("details.file table").forEach(function (table) {
+      Array.prototype.forEach.call(table.tBodies, function (tb) {
+        if (foldBody(tb)) return;
+        var rows = Array.prototype.slice.call(tb.rows);
+        var moved = function (r) { return r.classList.contains("merely-moved"); };
+        if (!rows.some(moved) || rows.some(function (r) {
+          return (isChanged(r) && !moved(r)) || r.querySelector("td.notes > .stack");
+        })) return;
+        tb.classList.add("orphan");
+        rows.forEach(function (r) { if (!moved(r)) r.classList.add("moved-context"); });
+      });
+      Array.prototype.forEach.call(table.querySelectorAll("tbody.fold"), function (f) {
+        if (f.classList.contains("fold-merged")) return;
+        var chain = joined(f);
+        if (!chain.length) return;
+        var n = f.nextElementSibling.rows.length;
+        chain.forEach(function (tb) {
+          if (tb.classList.contains("fold")) {
+            tb.classList.add("fold-merged");
+            n += tb.nextElementSibling.rows.length;
+          } else n += tb.querySelectorAll("tr.moved-context.equal").length;
+        });
+        f.classList.add("fold-joined");
+        setFoldCount(f, n);
+        if (f.classList.contains("open")) unfold(f, true);  // the rest opened with it
+      });
+    });
   }
   // Reveal one row of a run of unchanged lines, the rest of the run left
   // folded, before it and after it, each with its own fold.
@@ -1348,6 +1431,22 @@ thead.print, .print-note { display: none; }
   document.querySelectorAll(".fold-buttons").forEach(function (p) {
     p.hidden = !p.querySelector("button:not([hidden])");
   });
+  // The summary's switches pressed when all is so: every file open, every
+  // fold open, the link changes brought out.
+  function syncSwitches() {
+    var on = { files: !document.querySelector("details.file:not([open])"),
+               unchanged: !document.querySelector("tbody.fold:not(.open)"),
+               links: linksShown };
+    Object.keys(on).forEach(function (k) {
+      document.querySelectorAll(".fold-buttons [data-" + k + "]").forEach(function (b) {
+        b.setAttribute("aria-pressed", on[k] ? "true" : "false");
+      });
+    });
+  }
+  syncSwitches();
+  document.addEventListener("toggle", function (e) {  // a file opened or closed
+    if (e.target.matches && e.target.matches("details.file")) syncSwitches();
+  }, true);
 
   document.addEventListener("click", function (e) {
     // a line's number: the line folded to one line, or opened again
@@ -1363,18 +1462,19 @@ thead.print, .print-note { display: none; }
     }
     var all = e.target.closest("[data-files]");
     if (all) {
-      var open = all.dataset.files === "open";
+      var open = all.getAttribute("aria-pressed") !== "true";
       document.querySelectorAll("details.file").forEach(function (d) { d.open = open; });
+      syncSwitches();
       return;
     }
     var unchanged = e.target.closest("[data-unchanged]");
     if (unchanged) {
-      var show = unchanged.dataset.unchanged === "show";
+      var show = unchanged.getAttribute("aria-pressed") !== "true";
       document.querySelectorAll("tbody.fold").forEach(function (f) { unfold(f, show); });
       return;
     }
     var links = e.target.closest("[data-links]");
-    if (links) { showLinks(links.dataset.links === "show"); return; }
+    if (links) { showLinks(links.getAttribute("aria-pressed") !== "true"); syncSwitches(); return; }
     var splitTo = e.target.closest("[data-split-to]");
     if (splitTo) { setSplit(splitTo.dataset.splitTo === "sentence", true); return; }
     if (e.target.closest("[data-split-switch]")) { flipSplit(); return; }
@@ -2000,6 +2100,11 @@ thead.print, .print-note { display: none; }
       if (stack) unfoldRow(row);
     });
     document.body.classList.toggle("no-notes", !any);
+    document.querySelectorAll("table.notes-on").forEach(function (table) {
+      if (table.querySelector("td.notes > .stack")) return;
+      table.classList.remove("notes-on");
+      table.classList.add("no-cards");
+    });
     findAgain();  // the passages of the rows just brought out
   })();
   document.addEventListener("click", function (e) {
@@ -2821,7 +2926,7 @@ thead.print, .print-note { display: none; }
   var shown = null;
   // The top bar's help, always on: its name, what it does, and its key;
   // and what a link to a file opens.
-  document.querySelectorAll(".toolbar [title], #review-head [title], a.open[title]").forEach(function (e) {
+  document.querySelectorAll(".toolbar [title], #review-head [title], .fold-buttons [title], a.open[title]").forEach(function (e) {
     e.dataset.help = e.title;
     e.removeAttribute("title");
   });
@@ -2877,6 +2982,7 @@ thead.print, .print-note { display: none; }
   var anchorX = 0;
   function tipTarget(e) {
     return e.closest(".toolbar [data-help]") || e.closest("#review-head [data-help]") ||
+      e.closest(".fold-buttons [data-help]") ||
       e.closest("a.open[data-help]") || e.closest("td[data-move]") ||
       (document.body.classList.contains("formats") && e.closest(".fmt")) ||
       (document.body.classList.contains("formatted") && e.closest(".s-tc-ins, .s-tc-del")) ||
