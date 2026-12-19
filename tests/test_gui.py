@@ -1071,12 +1071,14 @@ def test_the_window_greys_out_the_files_while_not_sending_them(screen):
     assert not off(app, "edit_files")
     # the card says how many and which; their list shows them, one a row,
     # and Remove takes the chosen off
-    app.set("assess_files", r"C:\docs\guide.pdf;C:\docs\report.docx")
+    # paths of this system: on Linux and macOS a backslash is no separator
+    guide, report = (str(Path("docs", name).absolute()) for name in ("guide.pdf", "report.docx"))
+    app.set("assess_files", f"{guide};{report}")
     view = app.view()
     assert view["text"]["files_summary"] == "2 files: guide.pdf, report.docx"
     assert [r[1] for r in view["files"]["rows"]] == ["guide.pdf", "report.docx"]
-    app.remove_files([r"C:\docs\guide.pdf"])
-    assert app.values["assess_files"] == r"C:\docs\report.docx"
+    app.remove_files([guide])
+    assert app.values["assess_files"] == report
     assert app.view()["text"]["files_summary"] == "1 file: report.docx"
 
 
