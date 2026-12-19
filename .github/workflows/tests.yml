@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.11", "3.14"]
+        python: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     # The suite takes minutes; a hung job is stopped rather than left to
     # block a release for hours.

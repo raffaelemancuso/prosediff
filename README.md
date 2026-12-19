@@ -123,7 +123,7 @@ This installs two commands:
 - `prosediff-gui`: the window;
 - `prosediff`: the command line.
 
-It needs Python 3.11 or later, and [git](https://git-scm.com/) on `PATH`
+It needs Python 3.12 or later, and [git](https://git-scm.com/) on `PATH`
 for every comparison, files and folders included.
 
 The AI assessment is an optional extra:
@@ -317,7 +317,7 @@ The tests:
   cannot write (tracked changes, footnotes, equations), and their
   OpenDocument files as raw XML;
 - run in `.github/workflows/tests.yml`, with the linter, on Windows, Linux
-  and macOS with Python 3.11 and 3.14.
+  and macOS with Python 3.12 and 3.14.
 
 Two benchmarks guide the defaults:
 
