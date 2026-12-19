@@ -829,10 +829,10 @@ def test_joined_folds_follow_rows_brought_out_and_folded_back(browser, tmp_path)
     b = [run(f"Paragraph B{i} stays where it is.") for i in range(6)]
     old, new = tmp_path / "old.docx", tmp_path / "new.docx"
     docx_xml(old, "".join(f"<w:p>{p}</w:p>" for p in [move, *a, *b, run("The last one.")]))
-    for paras, i in ((a, 2), (b, 3)):  # a link added, nothing else: folded with the rest
-        paras[i] = (
-            f'{run("Paragraph ")}<w:hyperlink w:anchor="x">{run(f"{"AB"[paras is b]}{i}")}'
-            f'</w:hyperlink>{run(" stays where it is.")}'
+    for paras, name in ((a, "A2"), (b, "B3")):  # a link added, nothing else: folded with the rest
+        paras[int(name[1])] = (
+            f'{run("Paragraph ")}<w:hyperlink w:anchor="x">{run(name)}'
+            f"</w:hyperlink>{run(' stays where it is.')}"
         )
     docx_xml(new, "".join(f"<w:p>{p}</w:p>" for p in [*a, move, *b, run("The last, edited.")]))
     page = open_report(browser, tmp_path, compare_paths(old, new))
