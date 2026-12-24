@@ -82,10 +82,11 @@ def save(write, path: Path) -> Path:
         return other
 
 
-def write_tracked(comparison: Comparison, path: Path, fmt: str) -> Path:
+def write_tracked(comparison: Comparison, path: Path, fmt: str, author: str = "") -> Path:
     """Write the document of tracked changes as fmt, one of TRACKED_FORMATS;
     returns where it went (save). ValueError when the comparison is not of
-    one such document with another (check_tracked)."""
+    one such document with another (check_tracked). The changes are by author,
+    when given, else by author_of(comparison)."""
     if fmt not in TRACKED_FORMATS:
         raise ValueError(f"format must be one of {tuple(TRACKED_FORMATS)}, not {fmt!r}")
     f = check_tracked(comparison, fmt)
@@ -96,4 +97,4 @@ def write_tracked(comparison: Comparison, path: Path, fmt: str) -> Path:
         )
     from prosediff.redline import redline
 
-    return save(lambda target: redline(f, target, author_of(comparison), fmt), path)
+    return save(lambda target: redline(f, target, author or author_of(comparison), fmt), path)

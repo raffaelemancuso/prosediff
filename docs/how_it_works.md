@@ -6,7 +6,8 @@
 
 `--format docx` (in the window, "Word, tracked") writes a copy of the new
 Word document with each change since the old one as a Word tracked change,
-by the target commit's author (else `prosediff`). `--format odt`
+by the name `--author` gives (in the window, **Author**); without it, the
+target commit's author, else `prosediff`. `--format odt`
 ("OpenDocument, tracked") does the same for two OpenDocument texts. Neither
 file needs tracked changes of its own, so a version edited with Track
 Changes off gets them back from its draft.

@@ -1326,3 +1326,9 @@ def test_the_checks_chosen(screen):
     assert run.checks == ["citations"]
     with pytest.raises(ValueError, match="at least one of the AI's checks"):
         run_of(replace(app.collect(), old="a.md", new="b.md", assess_citations=False))
+
+
+def test_the_author_of_tracked_changes_goes_to_the_run():
+    s = Settings(mode="files", old="a.docx", new="b.docx", output_format="docx")
+    assert run_of(s).author == ""
+    assert run_of(replace(s, author=" Anna Rossi ")).author == "Anna Rossi"

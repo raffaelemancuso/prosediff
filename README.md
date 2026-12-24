@@ -165,6 +165,7 @@ prosediff --files draft_v1.docx draft_v2.docx --open    # two files: the HTML re
 prosediff --folders submitted/ revised/                 # two folders, file by file
 prosediff --git . HEAD~1 HEAD -o review.html            # the last commit of a git repository
 prosediff --files draft_v1.docx draft_v2.docx -o redline.docx   # the new version, each change tracked
+prosediff --files draft_v1.docx draft_v2.docx -o redline.docx --author "Anna Rossi"   # ... by Anna Rossi
 prosediff --files draft_v1.docx draft_v2.docx --assess claude --open   # with Claude Code's assessment
 ```
 

@@ -267,3 +267,24 @@ def test_only_prosediffs_marks_are_left_out_of_deleted_text():
     text = "Fine 🙂 ﬁt�"
     assert plain_text(text) == text
     assert plain_text(f"a{chr(PUA_FIRST)}b{chr(END_FIRST)}c{chr(FIRST)}") == "abc"
+
+
+def authors(path, fmt):
+    """The authors of the revisions in a tracked document."""
+    name = "word/document.xml" if fmt == "docx" else "content.xml"
+    xml = zipfile.ZipFile(path).read(name).decode()
+    if fmt == "docx":
+        return set(re.findall(r'<w:(?:ins|del) [^>]*w:author="([^"]*)"', xml))
+    return set(re.findall(r"<dc:creator>([^<]*)</dc:creator>", xml))
+
+
+@pytest.mark.parametrize("fmt", ["docx", "odt"])
+def test_the_author_of_the_changes(tmp_path, fmt):
+    """Without --author the changes are by prosediff; with it, by that name."""
+    old, new = pair(tmp_path, fmt)
+    default = tmp_path / f"default.{fmt}"
+    named = tmp_path / f"named.{fmt}"
+    assert main(["--files", str(old), str(new), "-o", str(default)]) == 0
+    assert main(["--files", str(old), str(new), "-o", str(named), "--author", "Anna Rossi"]) == 0
+    assert authors(default, fmt) == {"prosediff"}
+    assert authors(named, fmt) == {"Anna Rossi"}

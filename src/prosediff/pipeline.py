@@ -70,6 +70,8 @@ class Run:
     documents: bool = True
     general: bool = True
     citations: bool = False
+    # who the tracked changes of a .docx or .odt are by ("": see tracked.author_of)
+    author: str = ""
 
     @property
     def checks(self) -> list[str]:
@@ -264,6 +266,7 @@ def execute(
         split=split,
         documents=run.documents,
         run=kept_run,
+        author=run.author,
     )
     write = partial(writer, comparison)
     # no other format has a place for the assessment

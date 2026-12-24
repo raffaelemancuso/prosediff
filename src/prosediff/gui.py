@@ -199,6 +199,9 @@ class Settings:
     # (prosediff.unified); "docx", "odt": a document of tracked changes
     # (prosediff.tracked)
     output_format: str = "html"
+    # who the tracked changes of a .docx or .odt are by; "": the target
+    # commit's author, else prosediff
+    author: str = ""
     open_page: bool = True
     # the AI that assesses the changes (prosediff.assess): "claude", "codex",
     # "PROVIDER/MODEL"; "": none; how hard it thinks ("": its default), what
@@ -451,6 +454,7 @@ def run_of(s: Settings) -> Run:
         paths=s.paths or None,
         fmt=fmt,
         split=split,
+        author=s.author.strip(),
         **common,
     )
     if s.mode == "git":

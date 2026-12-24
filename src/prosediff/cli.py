@@ -271,6 +271,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the replies to them: not shown, and not sent to the AI (default: on)",
     )
     ap.add_argument(
+        "--author",
+        metavar="NAME",
+        help="who the tracked changes of the .docx or .odt output are by (default: the "
+        "author of the target commit with --git, else prosediff)",
+    )
+    ap.add_argument(
         "--docx-changes",
         choices=CHANGES,
         default="accept-all",
@@ -710,6 +716,7 @@ def _main(argv: list[str] | None = None) -> int:
         documents=args.assess_documents,
         general=args.assess_general,
         citations=args.assess_citations,
+        author=args.author or "",
     )
     try:
         done = execute(run, _say, live=_said_live)

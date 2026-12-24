@@ -338,6 +338,8 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
         <label title="Two Word documents compared into a copy of the new one, everything in it kept, each change since the old one a tracked change to accept or reject in Word. Two Word documents only (greyed out for other files); paragraph by paragraph."><input type="radio" name="output_format" value="docx" data-field="output_format"><span>Word, tracked</span></label>
         <label title="Two OpenDocument texts compared into a copy of the new one, the same way, for LibreOffice Writer. Two OpenDocument texts only (greyed out for other files)."><input type="radio" name="output_format" value="odt" data-field="output_format"><span>OpenDocument, tracked</span></label>
       </div>
+      <label class="label" for="f-tracked-author">Author</label>
+      <input type="text" class="wide" id="f-tracked-author" data-field="author" style="max-width: 22em" title="Who the tracked changes of the Word and OpenDocument output are by, the name Word and LibreOffice show beside each. Empty: the author of the target commit when comparing git versions, else prosediff.">
       <label class="label" for="f-output">Save to</label>
       <input type="text" id="f-output" data-field="output" title="By default next to the new file (OLD_vs_NEW.html), or into the new folder (prosediff.html), following them as they change; comparing git versions, a new file in the temporary folder. A file chosen here stays.">
       <div class="buttons">

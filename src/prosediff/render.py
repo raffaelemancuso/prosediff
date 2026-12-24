@@ -257,6 +257,7 @@ def write_output(
     documents: bool = True,
     citations: Assessment | None = None,
     run: dict | None = None,
+    author: str = "",
 ) -> Path:
     """Write the HTML report (fmt "html"), the unified diff ("diff"), the word
     diff ("wdiff"), LF line ends on every system, or the Word document
@@ -267,11 +268,12 @@ def write_output(
     tracked changes holds every line. sentences and split as in render; the
     other formats hold one comparison only. An AI's assessment, given, heads
     the HTML report (and, when asked for, the text sent to the AI ends it);
-    the other formats have none. documents as in render."""
+    the other formats have none. documents as in render. author: who a document of tracked
+    changes is by ("": prosediff.tracked.author_of)."""
     if fmt not in FORMATS:
         raise ValueError(f"format must be one of {tuple(FORMATS)}, not {fmt!r}")
     if fmt in TRACKED_FORMATS:
-        return write_tracked(comparison, path, fmt)
+        return write_tracked(comparison, path, fmt, author)
     if fmt != "html":
         text = unified(comparison, context_for(context, prose=False), fmt)
     else:
