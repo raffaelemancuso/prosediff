@@ -9,6 +9,7 @@ from pathlib import Path
 
 from prosediff.diff import AUTO_ENCODING, decode_text
 from prosediff.document import to_markdown
+from prosediff.pdf import LOCK, open_pdf
 from prosediff.sources import is_document, read_document, suffix_of
 
 # How much of them the AI is sent, in all (characters): the rest cut, the
@@ -28,19 +29,18 @@ class Reference:
 
 def pdf_text(data: bytes) -> str:
     """The text of a PDF, page by page; "" for one with no text layer (a scan)."""
-    import pypdfium2 as pdfium
-
-    pdf = pdfium.PdfDocument(data)
-    try:
-        pages = []
-        for page in pdf:
-            textpage = page.get_textpage()
-            pages.append(textpage.get_text_range())
-            textpage.close()
-            page.close()
-        return "\n\n".join(pages)
-    finally:
-        pdf.close()
+    with LOCK:  # the AI's checks, asked together, read the files together
+        pdf = open_pdf(data)
+        try:
+            pages = []
+            for page in pdf:
+                textpage = page.get_textpage()
+                pages.append(textpage.get_text_range())
+                textpage.close()
+                page.close()
+            return "\n\n".join(pages)
+        finally:
+            pdf.close()
 
 
 def reference_text(path: str | Path) -> str:

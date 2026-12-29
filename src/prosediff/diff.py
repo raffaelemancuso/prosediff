@@ -68,6 +68,7 @@ from prosediff.language import (
     resolve_language,
 )
 from prosediff.mdstyle import HEADING, md_styles, styled
+from prosediff.pdf import PdfDocument, as_shown, settle
 from prosediff.sentences import split_sentences
 from prosediff.sources import (
     FOLDER_FILES,
@@ -75,6 +76,7 @@ from prosediff.sources import (
     SourceError,
     describe_side,
     is_document,
+    is_word_processed,
     read_document,
     read_side,
     suffix_of,
@@ -497,11 +499,12 @@ class Comparison:
         ignored, when it was."""
         o = self.options or DEFAULT_OPTIONS
         out = []
-        if any(is_document(p) for f in self.files for p in (f.old_path, f.new_path)):
+        paths = [p for f in self.files for p in (f.old_path, f.new_path)]
+        if any(map(is_word_processed, paths)):
             changes = {"accept-all": "accepted", "reject-all": "rejected", "show": "shown"}
             out.append(f"tracked changes {changes[o.docx_changes]}")
-            if o.comments == "markers":
-                out.append(f"resolved comments {'left out' if o.skip_resolved else 'shown'}")
+        if any(map(is_document, paths)) and o.comments == "markers":
+            out.append(f"resolved comments {'left out' if o.skip_resolved else 'shown'}")
         for f in self.files:
             unit = ("sentence" if o.by_sentence else "paragraph") if f.markdown else "line"
             n = context_for(o.context, f.markdown)
@@ -2523,14 +2526,46 @@ def row_views(rows: list[Row]) -> list["Row | RowView"]:
 def _check_documents(entries: list[tuple[FileDiff, bytes, bytes]]) -> None:
     """For language "document": refuse a text file, which marks none."""
     for fd, old_bytes, new_bytes in entries:
-        if not (is_document(fd.old_path) or is_document(fd.new_path)) and not (
-            is_binary(old_bytes) or is_binary(new_bytes)
+        # a PDF is refused too: it marks none
+        pdf = suffix_of(fd.path) == ".pdf"
+        if not (is_word_processed(fd.old_path) or is_word_processed(fd.new_path)) and (
+            pdf or not (is_binary(old_bytes) or is_binary(new_bytes))
         ):
             raise SourceError(
                 f"language document: {fd.path} is not a Word or OpenDocument file, "
                 "the kind that records the language of its text; give a language "
                 "code (en, it, ...) or guess"
             )
+
+
+def settle_pdfs(fd: FileDiff, old: Document | bytes, new: Document | bytes, encoding: str) -> None:
+    """The paragraphs a PDF side leaves unsure settled by the other side, a
+    document or a text (prosediff.pdf.settle), and its pages without text
+    noted: they are often images."""
+    sides = {"old": old, "new": new}
+    pdfs = {name: d for name, d in sides.items() if isinstance(d, PdfDocument)}
+    if not pdfs:
+        return
+    settle(
+        *(
+            split_lines(decode_text(d, encoding)[0]) if isinstance(d, bytes) else d
+            for d in sides.values()
+        )
+    )
+    empty = [
+        f"no text on page{'s' if len(d.empty_pages) > 1 else ''} {ranges(d.empty_pages)} "
+        f"of the {name} version"
+        for name, d in pdfs.items()
+        if d.empty_pages
+    ]
+    fd.note = "; ".join(filter(None, (fd.note, *empty)))
+
+
+def ranges(numbers: list[int]) -> str:
+    """Numbers in order as ranges: 1, 3-5."""
+    runs = groupby(enumerate(numbers), lambda pair: pair[1] - pair[0])
+    ends = [[n for _, n in run] for _, run in runs]
+    return ", ".join(f"{r[0]}-{r[-1]}" if len(r) > 1 else str(r[0]) for r in ends)
 
 
 def split_unchanged(files: list[FileDiff]) -> tuple[list[FileDiff], list[str]]:
@@ -2554,8 +2589,8 @@ def build_files(
     comments for the panel. progress, given, is told each file as it is
     read ("File 2 of 4: paper.docx"), for the window's progress log.
 
-    Word and OpenDocument texts are read into paragraphs of styled text
-    (prosediff.word, prosediff.odt, prosediff.document), compared as lines
+    Word and OpenDocument texts and PDFs are read into paragraphs of styled
+    text (prosediff.word, .odt, .pdf and .document), compared as lines
     that carry their styles, languages and kinds; a document that cannot be
     read is listed as a binary file, with the reason.
     """
@@ -2600,7 +2635,8 @@ def build_files(
         return found
 
     def read_doc(data: bytes, path: str | None) -> Document | None:
-        """A side of a Word or OpenDocument file, read; None for any other."""
+        """A side of a Word or OpenDocument file, or a PDF, read; None for any
+        other."""
         if data and is_document(path):
             return read_document(data, path, options.docx_changes)
         return None
@@ -2634,7 +2670,7 @@ def build_files(
     for k, (fd, old_bytes, new_bytes) in enumerate(entries, 1):
         if progress is not None:
             progress(f"File {k} of {len(entries)}: {fd.path}")
-        # A Word or OpenDocument side is read into lines of styled text
+        # A Word, OpenDocument or PDF side is read into lines of styled text
         # (prosediff.document); a side of any other file is text.
         from_word = is_document(fd.old_path) or is_document(fd.new_path)
         try:
@@ -2656,8 +2692,12 @@ def build_files(
                 fd.new_image = image_uri(fd.new_path, new_bytes)
             continue
         fd.markdown = fd.markdown or fd.path.lower().endswith(".md")
+        settle_pdfs(fd, old_doc or old_bytes, new_doc or new_bytes, options.encoding)
         old_lines, old_encoding = side_lines(fd, old_bytes, old_doc)
         new_lines, new_encoding = side_lines(fd, new_bytes, new_doc)
+        if isinstance(old_doc, PdfDocument) or isinstance(new_doc, PdfDocument):
+            old_lines, new_lines = map(as_shown, old_lines), map(as_shown, new_lines)
+            old_lines, new_lines = list(old_lines), list(new_lines)
         if read_as := " and ".join(dict.fromkeys(e for e in (old_encoding, new_encoding) if e)):
             fd.note = "; ".join(filter(None, (fd.note, f"read as {read_as}")))
         old_labels = new_labels = None
@@ -2762,14 +2802,20 @@ def line_markdown(line: str) -> str:
     return f"{'#' * level} {text}" if line.kind == "heading" and level else text
 
 
+# A heading that writes its number itself: "1. Intro", "2.1 Data", "B.2. Proofs".
+OWN_NUMBER = re.compile(r"^#+[ \t]+[*_]*(?:\d{1,2}|[A-Z](?=\.))(?:\.\d{1,2})*\.?[ \t]")
+
+
 def heading_numbers(lines: list[str]) -> dict[int, tuple[str, int]]:
     """The headings among lines of prose (Markdown's #s, a document's
     headings written so), numbered as an outline: "1.", "1.1.", "2.", by
     line number (from 1), with their level. The shallowest level in the
     file counts as the first: a file whose headings start at ## numbers
-    them 1., 2.; a level skipped counts as 0 ("1.0.1.")."""
+    them 1., 2.; a level skipped counts as 0 ("1.0.1."). None where most
+    headings write their number themselves, as those of a PDF do."""
     found = [(n, len(m[1])) for n, line in enumerate(lines, 1) if (m := HEADING.match(line))]
-    if not found:
+    own = sum(OWN_NUMBER.match(lines[n - 1]) is not None for n, _ in found)
+    if not found or 2 * own > len(found):
         return {}
     top = min(level for _, level in found)
     counters = [0] * 6

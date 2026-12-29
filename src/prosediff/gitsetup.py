@@ -3,7 +3,7 @@
 Two things are set, for one repository or (global) for every one:
 
 - a textconv driver, "prosediff", with the attributes that give it the Word
-  and OpenDocument files: git diff, git log -p and git show then show the
+  and OpenDocument files and the PDFs: git diff, git log -p and git show then show the
   Markdown prosediff reads a document into, instead of "Binary files
   differ" (the attributes of one repository go in .git/info/attributes,
   which is not committed; the global ones in git's global attributes file);
@@ -28,7 +28,7 @@ from prosediff.sources import is_document
 GIT_TIMEOUT = 60
 
 DRIVER = "prosediff"
-ATTRIBUTES = ("*.docx diff=prosediff", "*.odt diff=prosediff")
+ATTRIBUTES = ("*.docx diff=prosediff", "*.odt diff=prosediff", "*.pdf diff=prosediff")
 
 
 class SetupError(RuntimeError):
@@ -141,10 +141,12 @@ def undo_git(repo: Path | None) -> list[str]:
 
 def document_name(data: bytes, name: str) -> str:
     """The name to read a document under: its own when it says what it is,
-    else .odt or .docx by its content (git may hand textconv a file whose
+    else .pdf, .odt or .docx by its content (git may hand textconv a file whose
     name has lost its extension)."""
     if is_document(name):
         return name
+    if data.startswith(b"%PDF"):
+        return name + ".pdf"
     try:
         with zipfile.ZipFile(BytesIO(data)) as z:
             if z.read("mimetype").startswith(b"application/vnd.oasis.opendocument.text"):

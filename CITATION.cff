@@ -4,8 +4,8 @@ type: software
 title: prosediff
 abstract: >-
   A side-by-side diff for prose, not code. prosediff compares two versions of
-  Word, OpenDocument and Markdown documents, from two files, two folders or a
-  git repository: it pairs each paragraph and sentence with the one it came
+  Word, OpenDocument, PDF and Markdown documents, from two files, two folders
+  or a git repository: it pairs each paragraph and sentence with the one it came
   from, follows text that moved even when it was edited, highlights the
   changed words and formatting, and shows the comments added and removed. It
   writes an HTML report, unified and word diffs, or a copy of the new document
@@ -28,6 +28,7 @@ keywords:
   - prose
   - Word
   - OpenDocument
+  - PDF
   - Markdown
   - track changes
   - academic writing

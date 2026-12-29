@@ -253,7 +253,7 @@ REBUILD_READY = (
 )
 # The tabs, in their order: the last makes a report again, nothing compared.
 MODES = ("git", "files", "folders", "rebuild")
-PREFILLED_FILES = (".md", ".docx", ".odt")
+PREFILLED_FILES = (".md", ".docx", ".odt", ".pdf")
 # What is compared, which Reset to defaults leaves as it is.
 COMPARED = ("mode", "repo", "old", "new", "old_folder", "new_folder")
 # The settings of a box of a number, as its error names them.
@@ -269,7 +269,7 @@ def natural(text: str) -> list:
 
 
 def prefillable(path: Path) -> bool:
-    """Whether path is a Markdown, Word or OpenDocument file, which the
+    """Whether path is a Markdown, Word, OpenDocument or PDF file, which the
     window's tabs are filled in with."""
     return path.is_file() and suffix_of(path) in PREFILLED_FILES
 
@@ -319,11 +319,15 @@ def settings_from_args(args: list[str], base: Settings) -> tuple[Settings, str]:
             s.old_folder, s.new_folder = str(old.resolve()), str(new.resolve())
             s.output = ""  # into the new one (App.follow_sides)
             return s, ""
-        return s, "Two arguments must be two Markdown, Word or OpenDocument files, or two folders."
+        return (
+            s,
+            "Two arguments must be two Markdown, Word, OpenDocument or PDF files, or two folders.",
+        )
     if args:
         return (
             s,
-            "Give one git repository, two Markdown, Word or OpenDocument files, or two folders.",
+            "Give one git repository, two Markdown, Word, OpenDocument or PDF files, "
+            "or two folders.",
         )
     return s, ""
 
@@ -2247,7 +2251,7 @@ def show_error(text: str) -> None:
 def main(argv: list[str] | None = None) -> None:
     """prosediff-gui [REPOSITORY | FOLDER | OLD NEW | PROJECT]: the
     window, prefilled from the arguments when they are a git repository,
-    two Markdown, Word or OpenDocument files, or folders; one folder in no git
+    two Markdown, Word, OpenDocument or PDF files, or folders; one folder in no git
     repository fills in the folders tab as the old folder; one JSON file
     (NAME.ai.json) fills in the Rebuild tab, and a project (NAME.prosediff) opens it.
     Arguments that are none of these are reported in an error window, with

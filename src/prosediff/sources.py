@@ -1,7 +1,7 @@
-"""Sides outside git: two files or two folders, and word-processor documents.
+"""Sides outside git: two files or two folders, and documents.
 
 A .docx is read by prosediff.word (python-docx), an .odt by prosediff.odt
-(odfdo), into paragraphs of styled
+(odfdo) and a .pdf by prosediff.pdf (PDFium), into paragraphs of styled
 text (prosediff.document), their tracked changes settled and their comments
 kept; Markdown is only written from them, for git's own commands.
 """
@@ -12,11 +12,16 @@ from pathlib import Path
 
 from prosediff.document import Document, to_markdown
 from prosediff.odt import OdtError, read_odt
+from prosediff.pdf import PdfError, read_pdf
 from prosediff.word import WordError, read_docx
 
-# The word-processor documents prosediff reads, and what the HTML report calls them.
-DOCUMENT_SUFFIXES = {".docx": "Word", ".odt": "OpenDocument"}
-# The files of two folders compared by default: prose, not code or data.
+# The word processors' documents, which hold tracked changes and the language
+# of their text; and every document prosediff reads.
+WORD_PROCESSOR_SUFFIXES = {".docx", ".odt"}
+DOCUMENT_SUFFIXES = WORD_PROCESSOR_SUFFIXES | {".pdf"}
+# The files of two folders compared by default: prose, not code or data. No
+# PDF: it is often made from a document beside it, whose changes would then
+# show twice.
 FOLDER_FILES = "*.docx|*.odt|*.md|*.typ|*.txt"
 # The lock files word processors leave next to an open document: Word's
 # ~$name.docx, LibreOffice's .~lock.name.odt#. Never a side's content.
@@ -42,21 +47,31 @@ def suffix_of(path: str | Path | None) -> str:
 
 
 def is_document(path: str | None) -> bool:
-    """Whether a path names a Word or OpenDocument text."""
+    """Whether a path names a Word or OpenDocument text, or a PDF."""
     return suffix_of(path) in DOCUMENT_SUFFIXES
 
 
+def is_word_processed(path: str | None) -> bool:
+    """Whether a path names a Word or OpenDocument text."""
+    return suffix_of(path) in WORD_PROCESSOR_SUFFIXES
+
+
 def document_to_markdown(data: bytes, name: str, changes: str = "accept-all") -> bytes:
-    """A Word document or an OpenDocument text as Markdown, by its name's
+    """A Word document, an OpenDocument text or a PDF as Markdown, by its name's
     extension, comments kept. changes is "accept-all" or "reject-all" (the tracked
     changes), or "show" to keep them as insertion and deletion spans."""
     return to_markdown(read_document(data, name, changes)).encode("utf-8")
 
 
 def read_document(data: bytes, name: str, changes: str = "accept-all") -> Document:
-    """A Word document or an OpenDocument text as prosediff reads it
+    """A Word document, an OpenDocument text or a PDF as prosediff reads it
     (prosediff.document), by its name's extension; changes as in
-    document_to_markdown."""
+    document_to_markdown (a PDF has none)."""
+    if suffix_of(name) == ".pdf":
+        try:
+            return read_pdf(data)
+        except PdfError as e:
+            raise SourceError(f"{name} is not a readable PDF: {e}") from None
     if suffix_of(name) == ".odt":
         try:
             return read_odt(data, changes)

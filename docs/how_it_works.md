@@ -62,14 +62,38 @@ told apart from a change of words. Rows are numbered by paragraph (3.1,
 Markdown is written from a document only for git's own commands
 (`--to-markdown`, `git diff` once set up).
 
+<a id="pdfs"></a>
+
+**A PDF is read with PDFium** (pypdfium2) and put back into paragraphs, as a
+PDF only says where each character is on a page:
+
+- running heads, page numbers and line numbers are left out, and the words
+  divided at a line's end joined;
+- two lines are one paragraph or two by the space between them, their
+  indents, their type, and whether the next line's first word would have
+  fitted on the line before. Where the page does not say (a full line that
+  ends with a full stop, a new page), the other version compared decides, so
+  a new layout is no change; a paragraph clearly split shows as split;
+- headings are told by their type and numbers, footnotes by the number they
+  share with the text, bold and italic by the fonts. Beside a Word document,
+  the numbers Word writes before headings and list items are no change;
+- annotations with text (highlights, sticky notes, ...) are comments, with
+  their replies; Acrobat's state "Completed" makes a comment resolved.
+
+What it does not do: the cells of a table are told only when each takes one
+line, and an equation is the characters on the page; links, underlines and
+language are not read (the language is guessed); a scan has no text and
+needs OCR first (it is listed, with the reason); no output with tracked
+changes is made from a PDF.
+
 Each comment (in Markdown, before any filter runs) is folded into one
 Unicode private-use character, so it is compared like a word and matches on both sides even when renumbered.
 Comments present on both sides are removed before alignment and never
 shown; a paragraph with a new or removed comment is shown.
 
 Comments marked resolved are skipped by default (`--skip-resolved`, the
-window's **Skip resolved comments**): when a Word or OpenDocument file is
-read, each comment marked resolved, and each reply to one, is dropped
+window's **Skip resolved comments**): when a Word or OpenDocument file or a PDF
+is read, each comment marked resolved, and each reply to one, is dropped
 before anything else sees it. A skipped comment is therefore never shown
 in the HTML report (neither as a marker nor as a card in the margin),
 never written into the diffs, and never sent to the AI. Word records the mark in

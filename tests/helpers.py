@@ -1,6 +1,7 @@
 """Helpers shared by several test files."""
 
 import re
+import textwrap
 import zipfile
 from io import BytesIO
 from xml.sax.saxutils import escape
@@ -105,6 +106,79 @@ def docx_xml(path, body, footnotes=None, comments=None, styles=None):
         if styles is not None:
             z.writestr("word/styles.xml", f"<w:styles {ns}>{styles}</w:styles>")
     return path
+
+
+# The fonts of pdf_file: Courier, whose every character is 0.6 em wide, so a
+# test knows where a line ends.
+PDF_FONTS = {"regular": "Courier", "bold": "Courier-Bold", "italic": "Courier-Oblique"}
+
+
+def pdf_file(path, pages, annotations=(), trailer=""):
+    """A PDF from its pages, each a list of pieces of text: (x, y, text),
+    then the size (12) and the font ("regular", "bold", "italic"), y from
+    the bottom of a page of 612 by 792. annotations: (page number from 0,
+    the entries of the annotation's dictionary), {n} in them the reference
+    of the nth annotation; trailer: more entries of the trailer."""
+    fonts = list(PDF_FONTS)
+    first_annotation = 3 + len(fonts)
+    first_page = first_annotation + len(annotations)
+    references = [f"{first_annotation + k} 0 R" for k in range(len(annotations))]
+    kids = " ".join(f"{first_page + 2 * k} 0 R" for k in range(len(pages)))
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>",
+    ]
+    for base in PDF_FONTS.values():
+        objects.append(
+            f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>"
+        )
+    for _, entries in annotations:
+        for n, reference in enumerate(references):
+            entries = entries.replace(f"{{{n}}}", reference)
+        objects.append(f"<< /Type /Annot {entries} >>")
+    used = " ".join(f"/F{k} {3 + k} 0 R" for k in range(len(fonts)))
+    for k, pieces in enumerate(pages):
+        content = ""
+        for x, y, text, *more in pieces:
+            size, font = (*more, *(12, "regular")[len(more) :])
+            text = re.sub(r"([\\()])", r"\\\1", text)
+            content += f"BT /F{fonts.index(font)} {size} Tf {x} {y} Td ({text}) Tj ET\n"
+        on_page = " ".join(r for (n, _), r in zip(annotations, references, strict=True) if n == k)
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [{on_page}] "
+            f"/Resources << /Font << {used} >> >> /Contents {first_page + 2 * k + 1} 0 R >>"
+        )
+        length = len(content.encode("cp1252"))
+        objects.append(f"<< /Length {length} >>\nstream\n{content}\nendstream")
+    out, offsets = b"%PDF-1.4\n", []
+    for n, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{n} 0 obj\n{body}\nendobj\n".encode("cp1252")
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += "".join(f"{o:010d} 00000 n \n" for o in offsets).encode()
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R {trailer} >>\nstartxref\n{xref}\n%%EOF\n"
+    ).encode()
+    path.write_bytes(out)
+    return path
+
+
+def pdf_typeset(path, paragraphs, width=60, page_lines=40, gap=8, leading=14, annotations=()):
+    """A PDF of paragraphs as a word processor lays them out: lines of at
+    most width characters, page_lines to a page, gap points more between
+    paragraphs. A paragraph is its text, or (text, size, font)."""
+    pages, y, bottom = [[]], 720, 720 - page_lines * leading
+    for paragraph in paragraphs:
+        text, *more = (paragraph,) if isinstance(paragraph, str) else paragraph
+        for line in textwrap.wrap(text, width, break_on_hyphens=False):
+            if y <= bottom:
+                pages.append([])
+                y = 720
+            pages[-1].append((72, y, line, *more))
+            y -= leading
+        y -= gap
+    return pdf_file(path, pages, annotations)
 
 
 def kinds(rows):

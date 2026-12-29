@@ -23,9 +23,9 @@
 - **Settings line**, under it: the options of the run that change what
   the report shows, e.g. "tracked changes accepted · resolved comments
   left out · 0 unchanged paragraphs around each change · moved passages
-  looked for". Tracked changes and resolved comments are named only when
-  a Word or OpenDocument file is compared; "whitespace ignored" only with
-  `--ignore-whitespace`.
+  looked for". Tracked changes are named only when a Word or OpenDocument
+  file is compared, resolved comments also for a PDF; "whitespace
+  ignored" only with `--ignore-whitespace`.
 - **File list** (several files): each file's counts, linked to its table.
 - **Switches**, icons at the end of the line of counts, each
   pressed while what it says holds, named by its help on hover: **All
@@ -138,7 +138,7 @@ opens with them wherever no choices of its own were kept.
 | `g` | Margin | shown |
 | `h` | Change highlights (View menu) | on |
 | `f` | Formatted text (View menu) | on |
-| `#` | Heading numbers, 1., 1.1., 2., counted over the whole file (View menu) | on |
+| `#` | Heading numbers, 1., 1.1., 2., counted over the whole file; none where most headings write their own (View menu) | on |
 | `m` | Formatting changes (View menu) | on |
 | `[`, `]` | Less, more space between paragraphs | |
 | Ctrl+`+`, Ctrl+`−`, Ctrl+`0`, Ctrl+wheel | Zoom in, out, back to 100% (View menu, in prosediff's window; a browser zooms with its own keys) | 100% |

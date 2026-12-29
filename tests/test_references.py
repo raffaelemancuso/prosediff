@@ -2,7 +2,7 @@
 format; a file without text refused."""
 
 import pytest
-from helpers import ANSWER, docx, fake
+from helpers import ANSWER, docx, fake, pdf_file
 
 from prosediff.assess import AssessRequest, assess
 from prosediff.cli import main
@@ -12,31 +12,8 @@ from prosediff.references import UnreadableFile, read_references, reference_text
 
 
 def pdf(path, *pages):
-    """A minimal PDF, each page one line of text in Helvetica."""
-    objects = ["<< /Type /Catalog /Pages 2 0 R >>"]
-    kids = " ".join(f"{3 + 2 * k} 0 R" for k in range(len(pages)))
-    objects.append(f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>")
-    font = 3 + 2 * len(pages)
-    for k, text in enumerate(pages):
-        content = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET"
-        objects.append(
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 {font} 0 R >> >> /Contents {4 + 2 * k} 0 R >>"
-        )
-        objects.append(f"<< /Length {len(content)} >>\nstream\n{content}\nendstream")
-    objects.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    out, offsets = b"%PDF-1.4\n", []
-    for n, body in enumerate(objects, 1):
-        offsets.append(len(out))
-        out += f"{n} 0 obj\n{body}\nendobj\n".encode()
-    xref = len(out)
-    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
-    out += "".join(f"{o:010d} 00000 n \n" for o in offsets).encode()
-    out += (
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
-    )
-    path.write_bytes(out)
-    return path
+    """A PDF, each page one line of text."""
+    return pdf_file(path, [[(72, 720, text)] for text in pages])
 
 
 def test_each_format_read_to_text(tmp_path):

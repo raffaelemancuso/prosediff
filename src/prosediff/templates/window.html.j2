@@ -240,7 +240,7 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
 <main>
   <div class="seg modes" role="radiogroup" aria-label="What to compare">
     <label title="Two versions in a git repository: commits, the index, the working tree."><input type="radio" name="mode" value="git" data-field="mode"><span><svg class="i"><use href="#i-git"/></svg>Git repository</span></label>
-    <label title="Two files: Word, OpenDocument, Markdown, text."><input type="radio" name="mode" value="files" data-field="mode"><span><svg class="i"><use href="#i-files"/></svg>Files</span></label>
+    <label title="Two files: Word, OpenDocument, PDF, Markdown, text."><input type="radio" name="mode" value="files" data-field="mode"><span><svg class="i"><use href="#i-files"/></svg>Files</span></label>
     <label title="Two folders, file by file."><input type="radio" name="mode" value="folders" data-field="mode"><span><svg class="i"><use href="#i-folder"/></svg>Folders</span></label>
     <label title="A report made again from the AI's answers saved beside it."><input type="radio" name="mode" value="rebuild" data-field="mode"><span><svg class="i"><use href="#i-repeat"/></svg>Rebuild</span></label>
   </div>
@@ -273,7 +273,7 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
         <button class="icon" type="button" data-act="pick" data-arg="new" title="Choose the new file"><svg class="i"><use href="#i-folder"/></svg></button>
       </div>
       <span></span>
-      <span class="note wide">Any two files: Word, OpenDocument, Markdown, text, whatever their names.</span>
+      <span class="note wide">Any two files: Word, OpenDocument, PDF, Markdown, text, whatever their names.</span>
     </div>
     <div class="rows" data-id="side:folders">
       <label class="label" for="f-old-folder">Old</label>
@@ -322,7 +322,7 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
         <label for="f-comments" data-tip="comments_tip">Comments</label>
         <select id="f-comments" data-field="comments" data-list="comments" data-tip="comments_tip"></select>
         <label class="switch" data-id="ignore_whitespace" title="Lines that differ only in spacing are the same, as git diff -w."><input type="checkbox" data-field="ignore_whitespace">Ignore whitespace</label>
-        <label class="switch" title="Leave out the comments of Word and OpenDocument files marked resolved, and the replies to them: not shown in the report, and not sent to the AI."><input type="checkbox" data-field="skip_resolved">Skip resolved comments</label>
+        <label class="switch" title="Leave out the comments of Word and OpenDocument files and PDFs marked resolved, and the replies to them: not shown in the report, and not sent to the AI."><input type="checkbox" data-field="skip_resolved">Skip resolved comments</label>
       </div>
     </div>
   </section>
@@ -463,8 +463,8 @@ dialog .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12
     <div class="columns"><div>
       <label for="f-encoding" title="Of text and Markdown files. auto: UTF-8, unless a file is not; then guessed; or a codec such as cp1252 (Windows, Western European).">Text encoding</label>
       <div class="combo short"><input type="text" id="f-encoding" data-field="encoding" data-options="{{ encodings | join('|') }}" title="Of text and Markdown files. auto: UTF-8, unless a file is not; then guessed; or a codec such as cp1252 (Windows, Western European)."></div>
-      <label for="f-filter" title="A shell command both versions of every Markdown file are piped through before they are compared (not Word or OpenDocument files). Empty: none.">Markdown filter</label>
-      <input type="text" id="f-filter" data-field="md_filter" title="A shell command both versions of every Markdown file are piped through before they are compared (not Word or OpenDocument files). Empty: none.">
+      <label for="f-filter" title="A shell command both versions of every Markdown file are piped through before they are compared (not Word or OpenDocument files, or PDFs). Empty: none.">Markdown filter</label>
+      <input type="text" id="f-filter" data-field="md_filter" title="A shell command both versions of every Markdown file are piped through before they are compared (not Word or OpenDocument files, or PDFs). Empty: none.">
     </div></div>
   </section>
   <section class="card">

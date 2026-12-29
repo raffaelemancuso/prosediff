@@ -111,8 +111,8 @@ effort starred, as the window does. Three more settings:
   of your own, as text or a text file. Keep its `## Verdict` section, with
   the first word in bold one of the verdicts it names: the report reads
   it. prosediff still adds after it the rules for Word and OpenDocument
-  files and for marking problems in the text. `--assess-save-prompt` shows
-  the prompt sent.
+  files and PDFs, and for marking problems in the text.
+  `--assess-save-prompt` shows the prompt sent.
 - **Who the comments are by** (`--assess-author`; in the window,
   **Author**): the name on the AI's comments and tracked-change fixes in the Word
   and OpenDocument documents; by default the AI and its model.

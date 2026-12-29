@@ -84,7 +84,7 @@ def test_arguments_prefill_two_files_or_folders(tmp_path, mode):
     "args,message",
     [
         (["plain"], "Not a folder"),
-        (["x.txt", "y.txt"], "two Markdown, Word or OpenDocument files"),
+        (["x.txt", "y.txt"], "two Markdown, Word, OpenDocument or PDF files"),
         (["", "v1.md"], "or two folders"),  # a folder and a file
         (["a", "b", "c"], "Give one git repository"),
     ],
@@ -701,7 +701,7 @@ def test_invalid_arguments_show_an_error_and_exit(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exited:
         gui.main([str(tmp_path / "notes.txt"), str(tmp_path / "a b.docx")])
     assert exited.value.code == 2
-    assert shown[0].startswith("Two arguments must be two Markdown, Word or OpenDocument files")
+    assert shown[0].startswith("Two arguments must be two Markdown, Word")
     assert "Usage: prosediff-gui" in shown[0] and len(shown) == 1
     assert (
         f"Received 2 arguments:\n1. “{tmp_path / 'notes.txt'}”  (not found)\n"

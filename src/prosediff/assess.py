@@ -211,12 +211,12 @@ The first word, in bold, is one of **None** (the changes added no citation), \
 
 {CLOSING}"""
 
-# Added to SYSTEM when the files are Word documents or OpenDocument texts:
+# Added to SYSTEM when the files are Word documents, OpenDocument texts or PDFs:
 # their styles reach the model in prosediff's notation (diff.line_markdown),
 # which it must not take for the text, nor report as changed.
 DOCUMENTS = """
 
-The documents are Word documents or OpenDocument texts, not Markdown. They \
+The documents are Word documents, OpenDocument texts or PDFs, not Markdown. They \
 are given one paragraph per line, their formatting written in a notation of \
 the tool that compares them, which is not in the documents: # to ###### \
 before a paragraph for a Heading 1 to Heading 6 style, • for a list item, | \
@@ -227,7 +227,10 @@ linear notation of its own (E = mc^(2), x_(i)): that is its text, not \
 formatting. Never report these marks \
 themselves as added, removed or misplaced: say what changed in the word \
 processor's terms (a paragraph that lost its Heading 2 style, words no longer \
-bold, a list item become a paragraph), and quote the words without them."""
+bold, a list item become a paragraph), and quote the words without them. The \
+paragraphs, headings and table rows of a PDF are worked out from its pages: a \
+paragraph cut or joined in the wrong place, or a table out of order, is a fault \
+of that reading, not of the text."""
 
 # Added to SYSTEM when the problems are to be marked in the text (annotate).
 ANNOTATE = """
@@ -1100,7 +1103,7 @@ def assess(
     """An assessment of the changes of a word diff by the AI request names;
     subject names what changed ("paper.docx"), document is the whole new
     version, sent when request.context is "document"; documents: the files
-    are Word documents or OpenDocument texts, their formatting written in
+    are Word documents, OpenDocument texts or PDFs, their formatting written in
     prosediff's notation (DOCUMENTS); runner answers in place of the models
     (run_backend), for the tests. kind "citations" checks the citations the
     changes added (SYSTEM_CITATIONS), each marked. kind "writing" asks

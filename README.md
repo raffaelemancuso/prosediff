@@ -16,8 +16,8 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 
 **See what changed between two drafts, and have an AI tell you whether the
-revision is better: Word documents (.docx) first, OpenDocument (.odt) and
-Markdown too.**
+revision is better: Word documents (.docx) first, OpenDocument (.odt), PDF
+and Markdown too.**
 
 - **An AI reviews the revision**: Claude Code, ChatGPT through Codex, a
   local Ollama model (nothing leaves your computer) or any API model gives a
@@ -34,8 +34,8 @@ Markdown too.**
   passage moved elsewhere shows at both ends as a move, with the words
   changed on the way highlighted, where code diffs see an unrelated deletion
   and insertion ([how](https://github.com/raffaelemancuso/prosediff/blob/master/docs/moves.md)).
-- **It is a git diff tool for Word files**: `git diff` prints .docx and
-  .odt files as text instead of "Binary files differ"
+- **It is a git diff tool for Word files**: `git diff` prints .docx, .odt
+  and .pdf files as text instead of "Binary files differ"
   ([below](#git-diff-for-word-files)).
 
 Underneath is a diff made for prose, not code: one self-contained HTML
@@ -43,6 +43,8 @@ report, with the two versions side by side, each paragraph facing the one it
 came from, and the changed words highlighted inside it. It compares:
 
 - two Word or OpenDocument documents;
+- two PDFs, or a PDF and the document it was made from (a publisher's proof
+  and your Word file);
 - two Markdown or text files;
 - two folders;
 - two commits of a git repository.
@@ -99,6 +101,9 @@ prosediff:
 
 - **reads Word and OpenDocument files directly**, whether or not Track
   Changes was on;
+- **reads PDFs as paragraphs, not lines**: the same text on other pages is no
+  change, and the notes written on a PDF are comments
+  ([how](https://github.com/raffaelemancuso/prosediff/blob/master/docs/how_it_works.md#pdfs));
 - **shows only the comments added or removed**, and skips by default the
   comments marked resolved and their replies: hidden from the report and
   never sent to the AI (`--no-skip-resolved`, or the window's **Skip
@@ -222,14 +227,15 @@ It prints each setting it makes. Running it again changes nothing.
   `prosediff --to-markdown`. Before comparing two versions of a document,
   git turns each into Markdown text: a paragraph a line, headings as `#`,
   comments in brackets.
-- **`*.docx diff=prosediff`** and **`*.odt diff=prosediff`**, in
-  `.git/info/attributes`: they give that driver the Word and OpenDocument
-  files. This file is not committed, so nobody else's git is changed.
+- **`*.docx diff=prosediff`**, **`*.odt diff=prosediff`** and
+  **`*.pdf diff=prosediff`**, in `.git/info/attributes`: they give that
+  driver the Word and OpenDocument files and the PDFs. This file is not
+  committed, so nobody else's git is changed.
 - **`difftool.prosediff.cmd`**, in `.git/config`: a difftool that opens
   prosediff's HTML report of two versions.
 
 With `--global`, the two settings go in git's global settings
-(`~/.gitconfig`), and the two lines in git's global attributes file (where
+(`~/.gitconfig`), and the three lines in git's global attributes file (where
 it is: see the next panel).
 
 </details>
@@ -243,7 +249,7 @@ it is: see the next panel).
 prosediff --setup-git --global --undo
 ```
 
-It removes the two git settings and the two attribute lines, and only
+It removes the two git settings and the three attribute lines, and only
 those, deletes the attributes file if nothing else is left in it, and
 prints each thing it removes. `git diff` then says "Binary files differ"
 again. Your documents and commits are untouched.
@@ -260,9 +266,10 @@ have no `--undo`):
    git config --global --remove-section difftool.prosediff
    ```
 
-2. Open git's global attributes file in a text editor, and delete the two
-   lines `*.docx diff=prosediff` and `*.odt diff=prosediff`. If the file
-   holds nothing else, delete the file. To find it:
+2. Open git's global attributes file in a text editor, and delete the lines
+   `*.docx diff=prosediff`, `*.odt diff=prosediff` and, after 0.7.0,
+   `*.pdf diff=prosediff`. If the file holds nothing else, delete the file.
+   To find it:
    - it is the path `prosediff --setup-git --global` printed;
    - or the path printed by `git config --global core.attributesFile`;
    - if that prints nothing, it is `~/.config/git/attributes`: on Windows
@@ -272,7 +279,7 @@ have no `--undo`):
 3. Check: `git config --global --get-regexp prosediff` prints nothing.
 
 For one repository: in it, run the two commands of step 1 with `--local`
-in place of `--global`, and delete the two lines from
+in place of `--global`, and delete the same lines from
 `.git/info/attributes`.
 
 </details>
@@ -285,7 +292,7 @@ in place of `--global`, and delete the two lines from
 - [AI assessment](https://github.com/raffaelemancuso/prosediff/blob/master/docs/ai_assessment.md): the AIs supported, what they are
   sent, the documents with the AI's comments and fixes.
 - [How it works](https://github.com/raffaelemancuso/prosediff/blob/master/docs/how_it_works.md): tracked-changes output, alignment,
-  reading Word and OpenDocument files, and the Python API.
+  reading Word and OpenDocument files and PDFs, and the Python API.
 - [Moved text](https://github.com/raffaelemancuso/prosediff/blob/master/docs/moves.md): how moves are found, and the benchmark behind
   the default algorithms and thresholds.
 

@@ -28,7 +28,7 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--git REPO BASE [TARGET]` | compare commits of a git repository. REPO: the repository or any folder inside it; BASE: the older commit (hash, branch, tag, `HEAD~2`, ...); TARGET: the newer commit. Without TARGET, BASE is compared with the working tree (tracked files), as `git diff BASE` does |
 | `--files OLD NEW`          | compare two files, outside git |
 | `--folders OLD NEW`        | compare two folders, file by file, outside git |
-| `--include PATTERNS`       | with `--folders`, compare only files matching these glob patterns, quoted and separated by `\|`. A pattern matches the name, or the relative path if it has a `/`, ignoring case. Default `"*.docx\|*.odt\|*.md\|*.typ\|*.txt"`; `""` compares every file. Office lock files are always skipped |
+| `--include PATTERNS`       | with `--folders`, compare only files matching these glob patterns, quoted and separated by `\|`. A pattern matches the name, or the relative path if it has a `/`, ignoring case. Default `"*.docx\|*.odt\|*.md\|*.typ\|*.txt"`; `""` compares every file. PDFs are left out by default, as a PDF is often made from a document beside it: add `\|*.pdf` for them. Office lock files are always skipped |
 | `--common-only`            | with `--folders`, compare only the files found at the same path in both folders: those only in one (added, deleted or renamed) are left out |
 | `--cached`                 | with `--git`, compare BASE with the index, as `git diff --cached BASE` does |
 | `--untracked`              | with `--git` and the working tree, also show untracked files that `.gitignore` does not exclude |
@@ -42,11 +42,11 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--align left\|justify`    | alignment of wrapped lines (default left) |
 | `--comments markers\|text\|none` | comments in documents. `markers` (default): only those added or removed, shown apart from the text. `text`: compared as part of the text. `none`: left out |
 | `--empty-comments`         | also show comments with no text (left out by default) |
-| `--skip-resolved`, `--no-skip-resolved` | leave out the comments of Word and OpenDocument files marked resolved, and their replies: not shown, not sent to the AI (default: on) |
+| `--skip-resolved`, `--no-skip-resolved` | leave out the comments of Word and OpenDocument files and PDFs marked resolved, and their replies: not shown, not sent to the AI (default: on) |
 | `--docx-changes accept-all\|reject-all\|show` | tracked changes in Word and OpenDocument files: accept them all (default), reject them all, or show them as Word does |
-| `--md-filter COMMAND`      | shell command (cmd.exe on Windows, sh elsewhere) that both versions of each Markdown file are piped through before comparing; not applied to Word or OpenDocument files |
-| `--split paragraph\|sentence\|both` | compare the prose of Markdown, Word and OpenDocument files by paragraph, by sentence, or both (switched with `s` in the report). Default: `paragraph`; the sentence pass takes about as long again |
-| `--language CODE`          | language for sentence splitting and hyphenation: a code (`en`, `it`, `pt-br`, ...); `document`, as Word and OpenDocument files mark their text (an error for other files); or `guess`. Default: `document` for documents, `guess` otherwise. An unknown language is split by English rules and not hyphenated |
+| `--md-filter COMMAND`      | shell command (cmd.exe on Windows, sh elsewhere) that both versions of each Markdown file are piped through before comparing; not applied to Word or OpenDocument files, or PDFs |
+| `--split paragraph\|sentence\|both` | compare the prose of Markdown, Word, OpenDocument and PDF files by paragraph, by sentence, or both (switched with `s` in the report). Default: `paragraph`; the sentence pass takes about as long again |
+| `--language CODE`          | language for sentence splitting and hyphenation: a code (`en`, `it`, `pt-br`, ...); `document`, as Word and OpenDocument files mark their text (an error for other files, PDFs too); or `guess`. Default: `document` for documents, `guess` otherwise. An unknown language is split by English rules and not hyphenated |
 | `--encoding NAME`          | encoding of text and Markdown files, e.g. `cp1252`. Default `auto`: UTF-8, else guessed; the report says which |
 | `--move-similarity X`      | how alike (above 0, at most 1) an edited paragraph or line must be to where it reappears to count as moved (default 0.7; 1: only unchanged moves). See [Moved lines](moves.md#moved-lines-algorithm-and-threshold) |
 | `--move-algorithm NAME`    | how that likeness is measured: `token-sort` (default) or `token-set`. See [Moved lines](moves.md#moved-lines-algorithm-and-threshold) |
@@ -83,7 +83,7 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 | `--register-links`         | make the `prosediff:` links of HTML reports open Word documents at their headings, for this user, with no administrator rights (Windows; done by itself when a report has such links) |
 | `--open-link URL`          | open what a `prosediff:` link names: a Word document in Word, at its heading (what a link clicked in a report runs) |
 | `--dry-run`                | with `--open-link`, say what it would open, and open nothing |
-| `--to-markdown FILE`       | print a Word or OpenDocument file as Markdown, with tracked changes handled as `--docx-changes` says |
+| `--to-markdown FILE`       | print a Word or OpenDocument file, or a PDF, as Markdown, with tracked changes handled as `--docx-changes` says |
 | `--version`                | print the version |
 
 ## Examples
@@ -97,6 +97,8 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
   diff;
 - `prosediff --files draft_v1.docx draft_v2.docx -o redline.docx`: the new
   version with every change tracked (`-o redline.odt` for LibreOffice);
+- `prosediff --files accepted.docx proof.pdf --open`: a publisher's proof
+  against the Word file it was set from;
 - `prosediff --files draft_v1.docx draft_v2_returned.docx --assess claude
   --open`: the report, headed by Claude Code's assessment;
 - `prosediff --files draft_v1.docx draft_v2_returned.docx --assess
@@ -108,9 +110,9 @@ or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 `--global`: every repository of the user) so that git understands documents:
 
 - `git diff`, `git log -p` and `git show` show Word and OpenDocument files
-  as Markdown instead of "Binary files differ". The `*.docx` and `*.odt`
-  attributes go in `.git/info/attributes` (not committed), or git's global
-  attributes file with `--global`.
+  and PDFs as Markdown instead of "Binary files differ". The `*.docx`,
+  `*.odt` and `*.pdf` attributes go in `.git/info/attributes` (not
+  committed), or git's global attributes file with `--global`.
 - `git difftool -t prosediff` opens a report for each changed file, and
   `git difftool -d -t prosediff` one report for them all (on Windows, if git
   says it "could not symlink", add `--no-symlinks`). Repositories set up by
@@ -122,7 +124,7 @@ so they work whether or not its scripts are on `PATH`. Running the setup
 again changes nothing.
 
 `prosediff --setup-git --undo` (with `--global`, for the user) removes what
-the setup set, and only that: the two git settings, the two attribute
+the setup set, and only that: the two git settings, the three attribute
 lines, and the attributes file if nothing else is left in it. It prints
 each thing it removes.
 

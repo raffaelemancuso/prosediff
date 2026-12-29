@@ -224,6 +224,14 @@ def test_each_hunk_names_the_headings_it_is_under(tmp_path):
     )
     c = compare_paths(*two_files(tmp_path, old, new))
     (f,) = c.files
+    # headings that write their numbers themselves are given no others
+    (tmp_path / "own").mkdir()
+    own = [x.replace("# Intro", "# 1. Intro").replace("## Aims", "## 1.1 Aims") for x in (old, new)]
+    (g,) = compare_paths(*two_files(tmp_path / "own", *own)).files
+    assert [[h[:2] for h in p] for p in g.hunk_paths.values()] == [
+        [("", "1. Intro"), ("", "1.1 Aims now")],
+        [("", "Methods")],
+    ]
     assert [[h[:2] for h in p] for p in f.hunk_paths.values()] == [
         [("1.", "Intro"), ("1.1.", "Aims now")],
         [("2.", "Methods")],

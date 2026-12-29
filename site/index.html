@@ -370,8 +370,8 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
       <p class="intro">For papers, reports and books written with other people, where a line is a whole paragraph and an edit is a few words inside it.</p>
       <div class="features">
         <div class="feature">
-          <h3>Word, LibreOffice and Markdown</h3>
-          <p>.docx and .odt files are read directly, with their formatting, languages and comments. Markdown and plain text work too.</p>
+          <h3>Word, LibreOffice, PDF and Markdown</h3>
+          <p>.docx and .odt files are read directly, with their formatting, languages and comments. PDFs are put back into paragraphs, so a new layout is no change. Markdown and plain text work too.</p>
         </div>
         <div class="feature">
           <h3>Tracked changes handled</h3>
@@ -383,7 +383,7 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
         </div>
         <div class="feature">
           <h3>Files, folders or git</h3>
-          <p>Compare two files, two folders file by file, or two commits of a git repository. <code>prosediff --setup-git</code> makes <code>git diff</code> show Word and LibreOffice documents as text, not as changed binary files, and sets prosediff up as a git difftool: <code>git difftool -d -t prosediff</code> opens the side-by-side report.</p>
+          <p>Compare two files, two folders file by file, or two commits of a git repository. <code>prosediff --setup-git</code> makes <code>git diff</code> show Word and LibreOffice documents and PDFs as text, not as changed binary files, and sets prosediff up as a git difftool: <code>git difftool -d -t prosediff</code> opens the side-by-side report.</p>
         </div>
         <div class="feature">
           <h3>A report you can send</h3>
@@ -420,7 +420,7 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
             <tr><td>Follows edited text that moved</td><td class="no">No</td><td class="part">Only unedited moves</td><td class="yes">Yes</td></tr>
             <tr><td>AI review of the revision</td><td class="no">No</td><td class="no">No</td><td class="yes">Optional</td></tr>
             <tr><td>AI fixes as tracked changes, problems as comments</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes, for Word and LibreOffice</td></tr>
-            <tr><td>Reads Word files</td><td class="no">No, shown as binary</td><td class="yes">Yes</td><td class="yes">Yes, and .odt and Markdown</td></tr>
+            <tr><td>Reads Word files</td><td class="no">No, shown as binary</td><td class="yes">Yes</td><td class="yes">Yes, and .odt, PDF and Markdown</td></tr>
             <tr><td>Lists new and removed comments</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td></tr>
             <tr><td>Compares folders and git history</td><td class="yes">Yes</td><td class="no">No</td><td class="yes">Yes</td></tr>
             <tr><td>Writes a copy with tracked changes</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">Yes, for Word and LibreOffice</td></tr>

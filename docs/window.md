@@ -15,8 +15,8 @@ installed with prosediff), and follow its light or dark mode.
 - `prosediff-gui NAME.ai.json` (any `.json` file) opens it on the
   **Rebuild** tab, the AI's saved answers filled in, to make the report
   again.
-- `prosediff-gui OLD NEW` opens it with two Markdown, Word or OpenDocument
-  files, or two folders.
+- `prosediff-gui OLD NEW` opens it with two Markdown, Word, OpenDocument or
+  PDF files, or two folders.
 - `prosediff-gui NAME.prosediff` opens a project (see below).
 
 Any other arguments show an error window, and the program exits once it

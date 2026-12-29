@@ -3,6 +3,7 @@ or prosediff --folders OLD NEW; prosediff --setup-git and --to-markdown for
 git's own commands."""
 
 import argparse
+import hashlib
 import sys
 import time
 from dataclasses import fields, replace
@@ -63,6 +64,7 @@ from prosediff.sources import (
     SourceError,
     document_to_markdown,
     page_of,
+    suffix_of,
 )
 from prosediff.tracked import TRACKED_FORMATS, check_paths
 
@@ -230,7 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--md-filter",
         metavar="COMMAND",
         help="shell command both versions of every Markdown file are "
-        "piped through before comparing (not Word or OpenDocument files)",
+        "piped through before comparing (not Word or OpenDocument files, or PDFs)",
     )
     ap.add_argument(
         "--cached",
@@ -252,8 +254,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--comments",
         choices=COMMENT_MODES,
         default=None,
-        help="the comments of Markdown files and Word and OpenDocument documents, in every "
-        "format: markers (default), set apart from the text, only those added or removed "
+        help="the comments of Markdown files, Word and OpenDocument documents and PDFs, in "
+        "every format: markers (default), set apart from the text, only those added or removed "
         "shown (in the HTML report a marker with the comment on hover, and a panel; in "
         "the diffs, CriticMarkup); text, compared as part of the text, as pandoc writes "
         "them; none, left out altogether",
@@ -267,7 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--skip-resolved",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="leave out the comments of Word and OpenDocument files marked resolved, and "
+        help="leave out the comments of Word and OpenDocument files and PDFs marked resolved, and "
         "the replies to them: not shown, and not sent to the AI (default: on)",
     )
     ap.add_argument(
@@ -345,7 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--split",
         choices=SPLITS,
         default=None,
-        help="how the prose of Markdown files and Word and OpenDocument documents is "
+        help="how the prose of Markdown files, Word and OpenDocument documents and PDFs is "
         "compared: paragraph by paragraph, sentence by sentence (moved sentences are "
         "recognised, lines are labelled 12.1, 12.2, ...), or both, in one HTML report "
         "whose toolbar switches between the two (default: both for the HTML report, "
@@ -358,7 +360,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="the language of the documents' prose: its rules split sentences with "
         "--split sentence and hyphenate wrapped lines. A code (e.g. en, it, de, fr); "
         "document: the language Word and OpenDocument files mark their text with "
-        "(an error for Markdown and text files); guess: guessed from each file's text. "
+        "(an error for the others, PDFs too); guess: guessed from each file's text. "
         "Default: document for Word and OpenDocument files (guess when they mark "
         "none), guess for the others",
     )
@@ -526,9 +528,10 @@ def build_parser() -> argparse.ArgumentParser:
     git_group.add_argument(
         "--setup-git",
         action="store_true",
-        help="make git diff, git log -p and git show show Word and OpenDocument files as "
-        "text, and add a difftool: git difftool -t prosediff (-d: one HTML report for all files); "
-        "for the repository REPO (default: the current folder) or, with --global, for all",
+        help="make git diff, git log -p and git show show Word and OpenDocument files and "
+        "PDFs as text, and add a difftool: git difftool -t prosediff (-d: one HTML report "
+        "for all files); for the repository REPO (default: the current folder) or, with "
+        "--global, for all",
     )
     git_group.add_argument(
         "--global",
@@ -545,7 +548,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--to-markdown",
         type=Path,
         metavar="FILE",
-        help="print a Word document or OpenDocument text as Markdown (pandoc's), "
+        help="print a Word document, OpenDocument text or PDF as Markdown (pandoc's), "
         "tracked changes as --docx-changes says (git's textconv command)",
     )
     links_group = ap.add_argument_group("the HTML report's links to Word files")
@@ -1037,7 +1040,7 @@ def _setup_git(repo: Path | None, undo: bool = False) -> int:
         return 0
     print("\n".join(done))
     print(
-        "git diff now shows Word and OpenDocument files as text; "
+        "git diff now shows Word and OpenDocument files and PDFs as text; "
         "git difftool -d -t prosediff opens a prosediff HTML report."
     )
     return 0
@@ -1045,10 +1048,18 @@ def _setup_git(repo: Path | None, undo: bool = False) -> int:
 
 def _to_markdown(path: Path, changes: str) -> int:
     """The Markdown of a document on stdout, as bytes: UTF-8 whatever the
-    console's encoding, for git to read."""
+    console's encoding, for git to read. A PDF without text (a scan) is a
+    line that says so, with its checksum: git stops at a converter's error,
+    and would show none of the other files' changes."""
     try:
         data = path.read_bytes()
-        text = document_to_markdown(data, document_name(data, path.name), changes)
+        name = document_name(data, path.name)
+        try:
+            text = document_to_markdown(data, name, changes)
+        except SourceError as e:
+            if suffix_of(name) != ".pdf":
+                raise
+            text = f"[{e}; SHA-256 {hashlib.sha256(data).hexdigest()}]\n".encode()
     except (OSError, SourceError) as e:
         return _fail(str(e))
     sys.stdout.flush()

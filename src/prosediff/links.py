@@ -1,11 +1,11 @@
 """Links from the HTML report to the files it compares: a file's name opens
 the file, and each heading of a hunk's path bar opens it at that heading.
 
-A Word document or an OpenDocument text opens through prosediff's own URL
+A Word document, an OpenDocument text or a PDF opens through prosediff's own URL
 scheme, prosediff:open?file=…&heading=…, which prosediff registers for the
 user, with no administrator rights (register_links, ensure_registered), and
 handles (open_link): a Word document in the user's Word, at the heading; an
-OpenDocument text in the program that opens it. Any other text file opens
+OpenDocument text or a PDF in the program that opens it. Any other text file opens
 in VS Code at the heading's line (vscode://file/PATH:LINE).
 """
 
@@ -39,7 +39,7 @@ KEY_ENV = "PROSEDIFF_LINK_KEY"
 # The files a prosediff: link opens; any other is refused, as a link may
 # come from any page.
 WORD_SUFFIXES = {".docx"}
-OPENED_SUFFIXES = WORD_SUFFIXES | {".odt"}
+OPENED_SUFFIXES = WORD_SUFFIXES | {".odt", ".pdf"}
 
 
 class LinkError(ValueError):
@@ -164,8 +164,8 @@ class LinkRequest:
 
 
 def parse_link(url: str) -> LinkRequest:
-    """A prosediff: link read and checked: a local Word or OpenDocument file
-    that exists (LinkError otherwise)."""
+    """A prosediff: link read and checked: a local Word or OpenDocument file,
+    or a PDF, that exists (LinkError otherwise)."""
     parts = urlsplit(url.strip())
     if parts.scheme != SCHEME or parts.path.strip("/") != "open":
         raise LinkError(f"not a prosediff link: {url}")
@@ -176,7 +176,9 @@ def parse_link(url: str) -> LinkRequest:
     if not (local and path.is_absolute()):
         raise LinkError(f"not a local file: {path}")
     if suffix_of(path.name) not in OPENED_SUFFIXES:
-        raise LinkError(f"prosediff links open Word and OpenDocument files only, not {path.name}")
+        raise LinkError(
+            f"prosediff links open Word and OpenDocument files and PDFs only, not {path.name}"
+        )
     if not path.is_file():
         raise LinkError(f"no such file: {path}")
     try:
@@ -202,7 +204,7 @@ def open_link(url: str, dry_run: bool = False) -> str:
         else:
             from prosediff.render import open_output  # render imports this module
 
-            # shortcut: an OpenDocument text, or a Word document outside
+            # shortcut: a PDF, an OpenDocument text, or a Word document outside
             # Windows, opens at its start, with no heading found; to do once
             # LibreOffice (UNO) or Word for Mac are driven too.
             open_output(request.path)
