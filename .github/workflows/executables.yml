@@ -37,7 +37,8 @@ jobs:
           python-version: "3.14"
       # Qt's own libraries use these of the system's, which go in the program
       - run: >
-          sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libnss3 libxcb-cursor0
+          sudo apt-get update && sudo apt-get install -y libdbus-1-3 libegl1 libfontconfig1
+          libgl1 libglib2.0-0 libnss3 libxcb-cursor0
           libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
           libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libxcomposite1 libxdamage1 libxkbfile1
           libxrandr2 libxtst6 libasound2
@@ -101,10 +102,11 @@ jobs:
           name: shots-${{ matrix.os }}-${{ matrix.name }}
           path: shots
 
-  # Linux with a display, graphics drivers and git, and nothing else of a
-  # desktop's: GitHub's machines have browsers, and the libraries these bring
+  # Linux with a display, graphics drivers, a font and git, and nothing else of
+  # a desktop's: GitHub's machines have browsers, and the libraries these bring
   # would hide those the program lacks.
   try_bare:
+    name: try_bare (${{ matrix.image }})
     needs: build
     strategy:
       fail-fast: false
@@ -113,11 +115,11 @@ jobs:
           - image: debian:12
             install: >
               apt-get update && apt-get install -y --no-install-recommends
-              ca-certificates git libegl1 libgbm1 libgl1 xauth xvfb
+              ca-certificates fonts-dejavu-core git libegl1 libgbm1 libgl1 xauth xvfb
           - image: fedora:latest
             install: >
-              dnf install -y git mesa-dri-drivers mesa-libEGL mesa-libGL mesa-libgbm
-              xorg-x11-server-Xvfb xorg-x11-xauth
+              dnf install -y dejavu-sans-fonts git mesa-dri-drivers mesa-libEGL mesa-libGL
+              mesa-libgbm xorg-x11-server-Xvfb xorg-x11-xauth
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     timeout-minutes: 20

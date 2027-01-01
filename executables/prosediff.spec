@@ -72,6 +72,9 @@ if sys.platform == "linux":
     process = "PyQt6/Qt6/libexec/QtWebEngineProcess"
     for files in (analysis.datas, analysis.binaries):
         files[:] = [(f"{process}.program", *f[1:]) if f[0] == process else f for f in files]
+    if not any(f[0] == f"{process}.program" for f in analysis.datas + analysis.binaries):
+        # PyInstaller only warns when Qt cannot start here, and leaves it out
+        raise SystemExit("QtWebEngineProcess not found: does this system lack a library of Qt's?")
     analysis.datas.append((process, str(ROOT / "executables" / "qt_process.sh"), "DATA"))
 
 pyz = PYZ(analysis.pure)
