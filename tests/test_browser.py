@@ -1007,11 +1007,18 @@ def test_a_fold_moves_down_below_the_cards(browser, tmp_path):
     new.write_text("\n".join(lines) + "\n", encoding="utf-8")
     page = open_report(browser, tmp_path, compare_paths(old, new))
     card = page.locator(".card").first
-    fold = page.locator("tr.skip:visible").nth(1)  # the one after the changed line
 
     def clear():
-        box = card.bounding_box()
-        return box["y"] + box["height"] <= fold.bounding_box()["y"]
+        # both read at once, and waited for: the page lays its cards out anew
+        # when its fonts are ready
+        return page.wait_for_function(
+            """() => {
+                const card = document.querySelector(".card").getBoundingClientRect();
+                const folds = [...document.querySelectorAll("tr.skip")].filter(r => r.offsetParent);
+                return card.bottom <= folds[1].getBoundingClientRect().top;  // after the change
+            }""",
+            timeout=2_000,
+        )
 
     body = card.locator(".body")
     assert clear() and "clamped" in body.get_attribute("class")
