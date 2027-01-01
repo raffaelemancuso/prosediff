@@ -1852,6 +1852,17 @@ def page_html() -> str:
     )
 
 
+def share_web_profile(window) -> None:
+    """On Linux, the windows made from now on given the web profile of
+    window. pywebview makes one for each window, all of one name and one
+    folder, and Qt leaves the page blank in every window after the first."""
+    profile = getattr(window.native, "profile", None) if sys.platform == "linux" else None
+    if profile is not None:
+        from webview.platforms import qt
+
+        qt.QWebEngineProfile = lambda *_: profile
+
+
 class WebUi:
     """App's screen: the Open screen's page in its window (window), each
     report in a window of its own."""
@@ -1913,6 +1924,7 @@ class WebUi:
             return
         self.report_url = url
         self.report_api = ReportApi(self.app, serial, path, self)
+        share_web_profile(self.window)
         self.report = webview.create_window(
             f"{path.name} · prosediff",
             url=url,
@@ -2306,7 +2318,13 @@ def main(argv: list[str] | None = None) -> None:
 
     window.events.closed += closing
     storage = config_dir() / "window"
-    webview.start(private_mode=False, storage_path=str(storage), icon=str(icon_path()))
+    webview.start(
+        # named, or on Linux pywebview tries GTK first and prints why it cannot
+        gui="qt" if sys.platform == "linux" else None,
+        private_mode=False,
+        storage_path=str(storage),
+        icon=str(icon_path()),
+    )
 
 
 if __name__ == "__main__":

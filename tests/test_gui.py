@@ -5,6 +5,7 @@ App is given a screen that records what it is asked to show (Screen)."""
 import json
 import queue
 import re
+import sys
 import threading
 import time
 from dataclasses import fields, replace
@@ -1332,3 +1333,26 @@ def test_the_author_of_tracked_changes_goes_to_the_run():
     s = Settings(mode="files", old="a.docx", new="b.docx", output_format="docx")
     assert run_of(s).author == ""
     assert run_of(replace(s, author=" Anna Rossi ")).author == "Anna Rossi"
+
+
+def test_the_report_window_shares_the_web_profile_on_linux(monkeypatch, tmp_path):
+    """Qt leaves the page blank in a second window that has a web profile of
+    its own, of the same name and folder as the first's, as pywebview gives
+    it: the report's window gets the first window's."""
+    first, made = object(), []
+    qt = SimpleNamespace(QWebEngineProfile=lambda *_: object())
+
+    def create_window(*_, **__):
+        made.append(qt.QWebEngineProfile("pywebview"))
+        return SimpleNamespace(events=SimpleNamespace(closed=set_of_handlers()))
+
+    def set_of_handlers():
+        return type("Event", (), {"__iadd__": lambda self, handler: self})()
+
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(create_window=create_window))
+    monkeypatch.setitem(sys.modules, "webview.platforms", SimpleNamespace(qt=qt))
+    monkeypatch.setattr(gui.sys, "platform", "linux")
+    ui = gui.WebUi()
+    ui.window = SimpleNamespace(native=SimpleNamespace(profile=first))
+    ui.open_report(tmp_path / "report.html", None)
+    assert made == [first]
