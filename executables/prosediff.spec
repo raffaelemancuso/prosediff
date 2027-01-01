@@ -6,9 +6,15 @@
 # for every version of a document it shows.
 
 import sys
+import sysconfig
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_delvewheel_libs_directory,
+    collect_submodules,
+    copy_metadata,
+)
 
 sys.path.insert(0, SPECPATH)
 from build import LEFT_OUT, MACOS, bundled, version
@@ -33,10 +39,18 @@ for package in (
 # what each package says of itself: its version, its plug-ins, its licence
 for distribution in bundled():
     datas += copy_metadata(distribution.metadata["Name"])
+# on Windows, the libraries some packages (cchardet) keep in a folder beside
+# their own, PACKAGE.libs
+binaries = []
+for libraries in Path(sysconfig.get_path("platlib")).glob("*.libs"):
+    datas, binaries = collect_delvewheel_libs_directory(
+        libraries.stem, datas=datas, binaries=binaries
+    )
 
 analysis = Analysis(
     [str(ROOT / "executables" / "launch.py")],
     datas=datas,
+    binaries=binaries,
     # imported by name, which PyInstaller does not see: any-llm's providers,
     # the window's web view on Linux
     hiddenimports=collect_submodules("any_llm")

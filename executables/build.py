@@ -135,7 +135,7 @@ def main() -> None:
     work = ROOT / "build" / "executables"
     subprocess.run(
         [
-            *(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean"),
+            *(sys.executable, "-m", "PyInstaller", "--noconfirm"),
             *("--distpath", work / "dist", "--workpath", work / "work"),
             ROOT / "executables" / "prosediff.spec",
         ],

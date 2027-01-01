@@ -216,6 +216,14 @@ def test_codex_without_its_program_runs_the_one_installed(monkeypatch):
     """The ready-made programs leave out the Codex program (400 MB), which
     the SDK brings: Codex then runs the one installed, and without one the
     error says to install it, not to add an extra."""
+    sdk = SimpleNamespace(
+        **dict.fromkeys(("ApprovalMode", "AsyncCodex", "Codex", "Sandbox")),
+        CodexConfig=lambda **settings: SimpleNamespace(**settings),
+    )
+    generated = SimpleNamespace(ReasoningEffort=str)
+    monkeypatch.setitem(sys.modules, "openai_codex", sdk)
+    monkeypatch.setitem(sys.modules, "openai_codex.generated", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "openai_codex.generated.v2_all", generated)
     monkeypatch.setitem(sys.modules, "codex_cli_bin", None)  # importing it fails
     monkeypatch.setattr(assess_module.shutil, "which", lambda name: f"/opt/{name}")
     assert assess_module.codex_config(cwd="here").codex_bin == "/opt/codex"
