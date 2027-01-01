@@ -1,6 +1,10 @@
 name: publish
 
-# Pushing a tag vX.Y.Z publishes that version to PyPI, once the tests pass.
+# Pushing a tag vX.Y.Z publishes that version to PyPI, once the tests pass and
+# the ready-made programs are built and tried; these are then added to the
+# version's GitHub release, which is published. Its notes are written before
+# the tag is pushed, in a draft release of the same name; without a draft,
+# GitHub lists the changes itself.
 # No token: PyPI trusts this workflow (trusted publishing), through the
 # "pypi" environment named in the project's publisher settings on PyPI.
 
@@ -12,8 +16,11 @@ jobs:
   tests:
     uses: ./.github/workflows/tests.yml
 
+  executables:
+    uses: ./.github/workflows/executables.yml
+
   publish:
-    needs: tests
+    needs: [tests, executables]
     runs-on: ubuntu-latest
     # Building and uploading take a minute; a hung upload is stopped rather
     # than left to hold the release for hours.
@@ -39,3 +46,25 @@ jobs:
           fi
       - run: uv build
       - run: uv publish
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: executables-*
+          merge-multiple: true
+          path: files
+      - run: |
+          gh release view "$TAG" > /dev/null ||
+            gh release create "$TAG" --draft --verify-tag --generate-notes --title "prosediff ${TAG#v}"
+          gh release upload "$TAG" files/* --clobber
+          gh release edit "$TAG" --draft=false --latest

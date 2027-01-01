@@ -3,6 +3,7 @@ and the report and file it goes to. A fake backend stands in for the
 models, so no test needs one, but for one with a real local model."""
 
 import socket
+import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -209,6 +210,31 @@ def test_a_missing_extra_says_which_to_install(monkeypatch):
         assert f"prosediff[{extra}]" in error, error
         with pytest.raises(AssessError, match=rf"prosediff\[{extra}\]"):
             assess_module.models_of(spec.split("/")[0])
+
+
+def test_codex_without_its_program_runs_the_one_installed(monkeypatch):
+    """The ready-made programs leave out the Codex program (400 MB), which
+    the SDK brings: Codex then runs the one installed, and without one the
+    error says to install it, not to add an extra."""
+    monkeypatch.setitem(sys.modules, "codex_cli_bin", None)  # importing it fails
+    monkeypatch.setattr(assess_module.shutil, "which", lambda name: f"/opt/{name}")
+    assert assess_module.codex_config(cwd="here").codex_bin == "/opt/codex"
+    assert assess_module.codex_config(cwd="here").cwd == "here"
+    monkeypatch.setattr(assess_module.shutil, "which", lambda name: None)
+    for ask in (
+        lambda: assess_module.codex_config(),
+        lambda: assess_module.models_of("codex"),
+        assess_module.login_codex,
+    ):
+        with pytest.raises(AssessError, match=r"Codex is not installed.*openai/codex"):
+            ask()
+    assert "Codex is not installed" in assess("diff", "x", AssessRequest("codex")).error
+
+
+def test_codex_runs_the_program_of_its_sdk():
+    """With the codex extra, the program is the one the SDK brings."""
+    pytest.importorskip("codex_cli_bin")
+    assert assess_module.codex_config().codex_bin is None
 
 
 def test_a_long_text_is_cut_and_the_model_told():

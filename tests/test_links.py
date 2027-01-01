@@ -230,6 +230,13 @@ def test_registered_and_run_as_a_clicked_link_runs_it(tmp_path):
     assert f"would open {path} in Word, at the heading 1.1. Data (level 2)" in done.stdout
 
 
+def test_a_link_runs_the_ready_made_window(ready_made):
+    """Registered by a ready-made program, a link clicked runs the one with
+    no console, prosediff-gui, which opens links as the command line does."""
+    suffix = ".exe" if sys.platform == "win32" else ""
+    assert handler_command() == f'"{ready_made / f"prosediff-gui{suffix}"}" --open-link "%1"'
+
+
 @WINDOWS
 def test_a_report_with_word_links_registers_them(tmp_path):
     """Writing a report whose links are prosediff: links registers the scheme

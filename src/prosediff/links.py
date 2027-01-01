@@ -29,6 +29,7 @@ from prosediff.diff import (
     heading_titles,
     split_lines,
 )
+from prosediff.frozen import program
 from prosediff.sources import suffix_of
 
 SCHEME = "prosediff"
@@ -395,6 +396,8 @@ def link_key() -> str:
 
 def handler_command() -> str:
     """The command a prosediff: link runs: this prosediff, with no console."""
+    if ready_made := program("prosediff-gui"):
+        return f'"{ready_made}" --open-link "%1"'
     exe = Path(sys.executable)
     windowless = exe.with_name("pythonw.exe")
     return f'"{windowless if windowless.is_file() else exe}" -m prosediff --open-link "%1"'

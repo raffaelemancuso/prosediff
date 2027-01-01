@@ -877,6 +877,26 @@ def _missing(extra: str, what: str) -> AssessError:
     )
 
 
+def codex_config(**settings):
+    """The CodexConfig of these settings. The Codex program is the one the SDK
+    brings; without it (the ready-made programs leave it out: 400 MB), the one
+    installed, AssessError when there is none."""
+    try:
+        from openai_codex import CodexConfig
+    except ImportError as e:
+        raise _missing("codex", "OpenAI's Codex SDK") from e
+    try:
+        import codex_cli_bin  # noqa: F401
+    except ImportError as e:
+        settings["codex_bin"] = shutil.which("codex")
+        if settings["codex_bin"] is None:
+            raise AssessError(
+                "Codex is not installed, or not on PATH: install it from "
+                "https://github.com/openai/codex"
+            ) from e
+    return CodexConfig(**settings)
+
+
 @cache
 def shared_folder() -> str:
     """The empty folder Claude Code and Codex work in, the same for every
@@ -975,7 +995,7 @@ def claude_event(tracked: Live, event: dict) -> None:
 
 def _codex(system: str, prompt: str, model: str, effort: str, timeout: float) -> tuple[str, str]:
     try:
-        from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, Sandbox
+        from openai_codex import ApprovalMode, AsyncCodex, Sandbox
         from openai_codex.generated.v2_all import ReasoningEffort
     except ImportError as e:
         raise _missing("codex", "OpenAI's Codex SDK") from e
@@ -984,8 +1004,10 @@ def _codex(system: str, prompt: str, model: str, effort: str, timeout: float) ->
     except ValueError as e:  # an effort Codex does not know
         raise AssessError(f"Codex: {e}") from e
 
+    config = codex_config(cwd=shared_folder())
+
     async def run(cwd: str) -> tuple[str, str]:
-        async with AsyncCodex(CodexConfig(cwd=cwd)) as codex:
+        async with AsyncCodex(config) as codex:
             thread = await codex.thread_start(
                 developer_instructions=system,
                 sandbox=Sandbox.read_only,
@@ -1221,9 +1243,10 @@ def _codex_models(timeout: float) -> list[ModelInfo]:
         from openai_codex import AsyncCodex
     except ImportError as e:
         raise _missing("codex", "OpenAI's Codex SDK") from e
+    config = codex_config()
 
     async def run():
-        async with AsyncCodex() as codex:
+        async with AsyncCodex(config) as codex:
             return (await codex.models()).data
 
     found = [m for m in _within_as("Codex", run(), timeout) if not m.hidden]
@@ -1283,7 +1306,7 @@ def login_codex() -> bool:
         from openai_codex import Codex
     except ImportError as e:
         raise _missing("codex", "OpenAI's Codex SDK") from e
-    with Codex() as codex:
+    with Codex(codex_config()) as codex:
         login = codex.login_chatgpt()
         print(f"Open this address to log in to ChatGPT:\n{login.auth_url}")
         return bool(login.wait().success)

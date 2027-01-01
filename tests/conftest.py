@@ -64,6 +64,18 @@ def own_temp_folder(tmp_path, monkeypatch):
         monkeypatch.setenv(name, str(folder))
 
 
+@pytest.fixture
+def ready_made(tmp_path, monkeypatch):
+    """prosediff as the ready-made program PyInstaller builds (executables/):
+    sys.frozen set, and sys.executable the program itself, in the folder
+    this returns; no Python to run with -m."""
+    folder = tmp_path / "ready made"
+    suffix = ".exe" if sys.platform == "win32" else ""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(folder / f"prosediff{suffix}"))
+    return folder
+
+
 def two_versions(builder):
     """doc.md committed twice: a subject and a new version with markup to
     escape."""

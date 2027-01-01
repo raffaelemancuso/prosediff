@@ -11,7 +11,7 @@ import pytest
 from helpers import docx, odt_xml, strip_tags, two_files
 
 from prosediff.cli import main
-from prosediff.gitsetup import ATTRIBUTES
+from prosediff.gitsetup import ATTRIBUTES, command
 
 
 @pytest.fixture
@@ -61,6 +61,16 @@ def git(repo, *args, **kw):
         f"git {' '.join(args)}: {done.returncode}\n{done.stdout}{done.stderr}"
     )
     return done.stdout
+
+
+def test_git_runs_the_ready_made_program_itself(ready_made, monkeypatch):
+    """Set up by a ready-made program, git runs the command line beside it,
+    from its window too, and no -m, which only a Python takes."""
+    suffix = ".exe" if sys.platform == "win32" else ""
+    expected = f'"{(ready_made / f"prosediff{suffix}").as_posix()}"'
+    assert command() == expected
+    monkeypatch.setattr(sys, "executable", str(ready_made / f"prosediff-gui{suffix}"))
+    assert command() == expected
 
 
 def test_to_markdown(tmp_path, capsysbinary):

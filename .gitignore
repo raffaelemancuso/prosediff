@@ -1,7 +1,9 @@
 .venv/
+.venv_executables/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+build/
 dist/
 diff.html
 .playwright-mcp/

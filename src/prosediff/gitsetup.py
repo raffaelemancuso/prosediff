@@ -12,7 +12,8 @@ Two things are set, for one repository or (global) for every one:
 
 Both run this Python with -m prosediff, so they work wherever prosediff was
 installed, uv tool or virtual environment, whether its scripts are on PATH
-or not. prosediff --setup-git --undo removes them.
+or not; a ready-made prosediff runs itself. prosediff --setup-git --undo
+removes them.
 """
 
 import os
@@ -22,6 +23,7 @@ from io import BytesIO
 from pathlib import Path
 
 from prosediff.diff import run_checked
+from prosediff.frozen import program
 from prosediff.sources import is_document
 
 # git config answers at once (seconds).
@@ -36,8 +38,11 @@ class SetupError(RuntimeError):
 
 
 def command() -> str:
-    """This Python running prosediff, for git's shell: quoted, with forward
-    slashes (git runs these commands with sh, on Windows too)."""
+    """This Python running prosediff, or the ready-made prosediff, for git's
+    shell: quoted, with forward slashes (git runs these commands with sh, on
+    Windows too)."""
+    if exe := program("prosediff"):
+        return f'"{exe.as_posix()}"'
     return f'"{Path(sys.executable).as_posix()}" -m prosediff'
 
 
