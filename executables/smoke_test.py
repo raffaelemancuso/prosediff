@@ -38,8 +38,11 @@ MISSING_EXTRA = "install prosediff with its"
 
 
 def unpack(archive: Path, into: Path) -> Path:
-    """The folder of the programs, in the archive unpacked as the system does."""
-    if archive.name.endswith(".tar.gz"):
+    """The folder of the programs, in the archive unpacked as the system does
+    (or a folder unpacked already, copied)."""
+    if archive.is_dir():
+        shutil.copytree(archive, into / archive.name, symlinks=True)
+    elif archive.name.endswith(".tar.gz"):
         with tarfile.open(archive) as t:
             t.extractall(into, filter="tar")
     elif sys.platform == "darwin":
@@ -64,9 +67,9 @@ class Programs:
             "PROSEDIFF_LINK_KEY": LINK_KEY,
             "GIT_CONFIG_GLOBAL": str(work / "gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",
-            # git from PATH, not one a developer's environment names
-            "GIT_PYTHON_GIT_EXECUTABLE": "",
         }
+        # git from PATH, not one a developer's environment names
+        self.env.pop("GIT_PYTHON_GIT_EXECUTABLE", None)
 
     def path(self, name: str) -> str:
         return str(self.folder / f"{name}{SUFFIX}")
@@ -78,7 +81,7 @@ class Programs:
             capture_output=True,
             env=env or self.env,
             cwd=cwd or self.work,
-            timeout=180,
+            timeout=90,
         )
         said = (done.stdout + done.stderr).decode("utf-8", errors="replace")
         assert ok is None or done.returncode == ok, f"{args}: {done.returncode}\n{said}"
@@ -327,7 +330,7 @@ def main() -> int:
             try:
                 result, said = "ok", check(p, *more)
             except Exception as e:
-                result, said = "FAILED", f"{type(e).__name__}: {e}"
+                result, said = "FAILED", f"{type(e).__name__}: {str(e)[:300]} ... {str(e)[-900:]}"
             took = time.monotonic() - started
             print(f"{result:6} {check.__name__[6:]} ({took:.1f} s): {said}", flush=True)
             return result == "FAILED"

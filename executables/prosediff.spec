@@ -56,6 +56,8 @@ analysis = Analysis(
     hiddenimports=collect_submodules("any_llm")
     + collect_submodules("yasbd")
     + (["webview.platforms.qt"] if sys.platform == "linux" else []),
+    # yasbd finds its languages by listing its folder of modules
+    module_collection_mode={"yasbd": "py"},
     # setuptools: PyInstaller's own, which cffi would use to compile
     excludes=["tkinter", "setuptools", "pkg_resources", *LEFT_OUT],
 )
