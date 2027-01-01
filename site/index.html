@@ -248,6 +248,7 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
           <button type="button" id="copy-btn" aria-label="Copy the install command">Copy</button>
         </div>
         <p class="hero-links">
+          <a href="https://github.com/raffaelemancuso/prosediff/releases/latest">Download for Windows, macOS or Linux</a>
           <a href="#install">Other ways to install</a>
           <a href="https://github.com/raffaelemancuso/prosediff">Source on GitHub</a>
           <span>Free and open source, MIT licence</span>
@@ -434,11 +435,16 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
     <div class="wrap">
       <p class="eyebrow">Install</p>
       <h2>Get started</h2>
-      <p class="intro">prosediff runs on Windows, macOS and Linux. It needs Python 3.12 or later and <a href="https://git-scm.com/">git</a>, which it uses to line the two versions up, even when you're comparing files that aren't in a repository.</p>
+      <p class="intro">prosediff runs on Windows, macOS and Linux. It needs <a href="https://git-scm.com/downloads">git</a>, which it uses to line the two versions up, even when you're comparing files that aren't in a repository.</p>
       <div class="install-grid">
         <div>
-          <h3>With uv (recommended)</h3>
-          <p>Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, then:</p>
+          <h3>Download the program</h3>
+          <p>No Python needed, AI assessment included. Get the archive for your system from the <a href="https://github.com/raffaelemancuso/prosediff/releases/latest">latest release</a>, unpack it and start <code>prosediff-gui</code> (on macOS, the <code>prosediff</code> app).</p>
+          <p>The programs are not signed, so Windows and macOS ask for a confirmation the first time: <a href="https://github.com/raffaelemancuso/prosediff#ready-made-programs">what to click</a>.</p>
+        </div>
+        <div>
+          <h3>Or install it with uv</h3>
+          <p>Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, which brings Python 3.12 or later if you have none, then:</p>
 <pre><code>uv tool install prosediff
 <span class="c"># with AI assessment through Claude</span>
 uv tool install "prosediff[claude]"

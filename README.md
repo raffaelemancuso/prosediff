@@ -119,19 +119,69 @@ prosediff:
 
 ## Install
 
+prosediff is two programs: `prosediff-gui`, the window, and `prosediff`, the
+command line. Both need [git](https://git-scm.com/downloads) installed, for
+every comparison, files and folders included.
+
+### Ready-made programs
+
+They need no Python. Download the archive for your system from the
+**[latest release](https://github.com/raffaelemancuso/prosediff/releases/latest)**:
+
+| System                                       | Archive                                   |
+| -------------------------------------------- | ----------------------------------------- |
+| Windows 10 and 11                            | `prosediff_VERSION_windows_x64.zip`       |
+| Linux (x64, glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36 or newer) | `prosediff_VERSION_linux_x64.tar.gz` |
+| macOS 14 or later, Apple silicon (M1 and on) | `prosediff_VERSION_macos_apple_silicon.zip` |
+| macOS 14 or later, Intel                     | `prosediff_VERSION_macos_intel.zip`       |
+
+1. Unpack the archive, and keep its folder whole: the programs need the
+   files beside them.
+2. Start the window: `prosediff-gui.exe` on Windows, the `prosediff` app on
+   macOS, `./prosediff-gui` on Linux.
+3. The first time, Windows and macOS ask for a confirmation, as the programs
+   are not signed (see the panel below).
+
+The AI assessment is included. Claude Code and Codex run the
+[Claude Code](https://claude.com/claude-code) or
+[Codex](https://github.com/openai/codex) installed on your computer; Ollama
+and API models need nothing more.
+
+<details>
+<summary><b>The first start on Windows and macOS, and the command line</b></summary>
+
+<br>
+
+**Windows**: "Windows protected your PC" may appear. Click **More info**,
+then **Run anyway**.
+
+**macOS**: a message says that the app cannot be checked for malware.
+
+1. Close it, and open **System Settings > Privacy & Security**.
+2. Beside the message about prosediff, click **Open Anyway**, and confirm.
+
+Or, in a terminal, in the folder unpacked:
+`xattr -dr com.apple.quarantine prosediff.app`.
+
+**The command line** is the program `prosediff` in the same folder; on macOS
+it is inside the app, `prosediff.app/Contents/MacOS/prosediff`. Add that
+folder to `PATH` to run it from anywhere. After moving the folder, run
+`prosediff --setup-git` again, if you use it: git's settings hold the place of
+the program.
+
+The archives hold other projects' packages, some under the GNU GPL:
+`THIRD_PARTY_LICENSES.txt`, in each, lists them with their licences.
+
+</details>
+
+### With uv
+
 ```
 uv tool install prosediff
 ```
 
-This installs two commands:
-
-- `prosediff-gui`: the window;
-- `prosediff`: the command line.
-
-It needs Python 3.12 or later, and [git](https://git-scm.com/) on `PATH`
-for every comparison, files and folders included.
-
-The AI assessment is an optional extra:
+It needs Python 3.12 or later, which [uv](https://docs.astral.sh/uv/) downloads
+by itself when there is none. The AI assessment is an optional extra:
 
 | Install                               | For                   |
 | ------------------------------------- | --------------------- |
@@ -305,6 +355,12 @@ uv run ruff check && uv run ruff format --check
 uv run python docs/make_screenshots.py --assess claude   # the README screenshots
 uv run --with pillow python docs/make_icon.py          # the window icons, from docs/logo.svg
 ```
+
+The ready-made programs are built by `executables/build.py`, with
+PyInstaller, and tried by `executables/smoke_test.py`;
+`.github/workflows/executables.yml` runs both on Windows, Linux and macOS.
+Pushing a tag `vX.Y.Z` publishes that version to PyPI and adds its programs
+to the GitHub release.
 
 <details>
 <summary><b>The tests and the benchmarks</b></summary>

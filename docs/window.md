@@ -22,7 +22,8 @@ installed with prosediff), and follow its light or dark mode.
 Any other arguments show an error window, and the program exits once it
 is closed.
 
-To have it at hand, install it once:
+To have it at hand, download the
+[ready-made program](../README.md#ready-made-programs), or install it once:
 
 ```
 uv tool install --editable C:\path\to\prosediff

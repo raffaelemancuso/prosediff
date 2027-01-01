@@ -86,7 +86,10 @@ text. The documents add about 2.7 times the document's size to the
 report; `--no-assess-documents` (in the window, "Documents to download"
 off) leaves them out.
 
-The AI is one of three kinds, each an optional extra:
+The AI is one of three kinds, each an optional extra. The
+[ready-made programs](../README.md#ready-made-programs) include all three,
+but not the Claude Code and Codex programs: they run those installed on the
+computer.
 
 | `--assess`       | What answers | Install | Sign-in |
 |------------------|--------------|---------|---------|

@@ -15,9 +15,12 @@ prosediff --register-links
 prosediff --open-link URL [--dry-run]
 ```
 
-(installed: `uv tool install prosediff`; from a checkout: `uv run prosediff ...`)
+(installed: `uv tool install prosediff`, or the
+[ready-made program](../README.md#ready-made-programs); from a checkout:
+`uv run prosediff ...`)
 
-Requirements: Python 3.12 or later and [git](https://git-scm.com/), even for
+Requirements: Python 3.12 or later (the ready-made program needs none) and
+[git](https://git-scm.com/), even for
 `--files` and `--folders` ([why](how_it_works.md)). git must be on `PATH`
 or named by `GIT_PYTHON_GIT_EXECUTABLE`.
 
