@@ -64,6 +64,10 @@ analysis = Analysis(
 # the Claude Code program, which the Claude Agent SDK brings on some systems
 for files in (analysis.datas, analysis.binaries):
     files[:] = [f for f in files if "claude_agent_sdk/_bundled" not in f[0].replace("\\", "/")]
+# on Linux, what the system's graphics drivers need in the system's own version,
+# newer than the one of the system that builds (AppImage leaves them out too)
+SYSTEMS_OWN = {"libgbm.so.1", "libstdc++.so.6", "libgcc_s.so.1"}
+analysis.binaries[:] = [f for f in analysis.binaries if f[0] not in SYSTEMS_OWN]
 
 pyz = PYZ(analysis.pure)
 icon = str(PACKAGE / ("logo.ico" if sys.platform == "win32" else "logo.png"))

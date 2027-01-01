@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pillow", "websocket-client"]
+# ///
 """Try the ready-made programs as someone who downloads them would: the
 archive unpacked in a new folder, each program run from there.
 
-    uv run --no-project --with playwright python executables/smoke_test.py \\
+    uv run executables/smoke_test.py \\
         dist/executables/prosediff_VERSION_SYSTEM.zip [--shots FOLDER]
 
 It compares Word, OpenDocument, PDF and Markdown files, sets git up in a new
@@ -12,6 +16,7 @@ Windows' registration of its links are the test's own, not the user's.
 """
 
 import argparse
+import base64
 import contextlib
 import json
 import os
@@ -28,6 +33,9 @@ import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import websocket
+from PIL import ImageGrab
 
 ROOT = Path(__file__).resolve().parent.parent
 OLD, NEW = ROOT / "docs" / "free_fall_old.docx", ROOT / "docs" / "free_fall_new.docx"
@@ -217,48 +225,107 @@ def wait_for(what: str, found, seconds: float, window: subprocess.Popen):
     raise AssertionError(f"no {what} within {seconds:.0f} seconds")
 
 
+class Page:
+    """A page of the window, driven through its web view's debugging port."""
+
+    def __init__(self, target: dict) -> None:
+        # no origin: a web view refuses those it does not know
+        self.socket = websocket.create_connection(
+            target["webSocketDebuggerUrl"], timeout=60, suppress_origin=True
+        )
+        self.asked = 0
+
+    def ask(self, method: str, **params) -> dict:
+        self.asked += 1
+        self.socket.send(json.dumps({"id": self.asked, "method": method, "params": params}))
+        while (answer := json.loads(self.socket.recv())).get("id") != self.asked:
+            pass  # what the page says by itself
+        assert "error" not in answer, answer
+        return answer["result"]
+
+    def value(self, script: str):
+        done = self.ask("Runtime.evaluate", expression=script, returnByValue=True)
+        assert "exceptionDetails" not in done, done
+        return done["result"].get("value")
+
+    def picture(self, path: Path) -> None:
+        path.write_bytes(base64.b64decode(self.ask("Page.captureScreenshot")["data"]))
+
+
+def pages(port: int) -> list[dict]:
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=5) as r:
+        return [page for page in json.load(r) if page["type"] == "page"]
+
+
 def compare_in_page(port: int, shots: Path, window: subprocess.Popen) -> None:
-    """The window driven through the debugging port of its web view: its
-    fields filled in from the arguments, Compare clicked, the report shown."""
-    from playwright.sync_api import sync_playwright
+    """The fields filled in from the arguments, Compare clicked, the report
+    shown."""
+    page = Page(pages(port)[0])
+    field = "document.querySelector('#f-old')?.value"
+    old = wait_for("file in the window", lambda: page.value(field), 30, window)
+    assert old.endswith("old.docx"), old
+    page.picture(shots / "window.png")
+    page.value("document.querySelector('#run').click()")
 
-    address = f"http://127.0.0.1:{port}"
+    def shown() -> dict | None:
+        return next((p for p in pages(port) if "_vs_" in p["url"]), None)
 
-    def pages() -> list[dict]:
-        with urllib.request.urlopen(f"{address}/json", timeout=5) as r:
-            return [page for page in json.load(r) if page["type"] == "page"]
-
-    wait_for("web view", pages, 60, window)
-    with sync_playwright() as playwright:
-        context = playwright.chromium.connect_over_cdp(address).contexts[0]
-        page = context.pages[0]
-        page.wait_for_function("document.querySelector('#f-old')?.value", timeout=30_000)
-        assert page.input_value("#f-old").endswith("old.docx"), page.input_value("#f-old")
-        page.screenshot(path=shots / "window.png")
-        page.click("#run")
-        wait_for("report", lambda: len(pages()) > 1, 90, window)
-    with sync_playwright() as playwright:  # anew: the report's page is there from the start
-        context = playwright.chromium.connect_over_cdp(address).contexts[0]
-        report = next(page for page in context.pages if "_vs_" in page.url or "old" in page.url)
-        report.wait_for_load_state()
-        assert "Galileo" in report.inner_text("body")
-        report.screenshot(path=shots / "report.png")
+    report = Page(wait_for("report", shown, 90, window))
+    text = "document.readyState === 'complete' && document.body.innerText"
+    assert "Galileo" in wait_for("text in the report", lambda: report.value(text), 30, window)
+    report.picture(shots / "report.png")
 
 
-def compare_by_keys(new: Path, shots: Path, window: subprocess.Popen) -> None:
-    """macOS's web view has no debugging port: Ctrl+Enter, which runs the
-    comparison, is typed, and the report waited for on disk."""
-    time.sleep(10)
-    subprocess.run(["screencapture", "-x", shots / "window.png"], check=True)
+def press_on_mac(window: subprocess.Popen) -> None:
     script = (
         'tell application "System Events"\n'
         f"set frontmost of (first process whose unix id is {window.pid}) to true\n"
         "delay 1\nkey code 36 using control down\nend tell"
     )
     subprocess.run(["osascript", "-e", script], check=True, timeout=60)
+
+
+def press_on_windows(window: subprocess.Popen) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(handle, _) -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
+        if owner.value == window.pid and user32.IsWindowVisible(wintypes.HWND(handle)):
+            found.append(wintypes.HWND(handle))
+        return True
+
+    user32.EnumWindows(visit, 0)
+    assert found, "the program shows no window"
+    top, keep_size = wintypes.HWND(-1), 1
+    user32.SetWindowPos(found[0], top, 0, 0, 0, 0, keep_size)
+    area, corner = wintypes.RECT(), wintypes.POINT()
+    user32.GetClientRect(found[0], ctypes.byref(area))
+    user32.ClientToScreen(found[0], ctypes.byref(corner))
+    # the page's margin clicked, where nothing is, then the keys
+    user32.SetCursorPos(corner.x + 5, corner.y + area.bottom // 2)
+    for button in (0x0002, 0x0004):
+        user32.mouse_event(button, 0, 0, 0, 0)
+    time.sleep(1)
+    control, enter, up = 0x11, 0x0D, 2
+    for key, way in ((control, 0), (enter, 0), (enter, up), (control, up)):
+        user32.keybd_event(key, 0, way, 0)
+
+
+def compare_by_keys(new: Path, shots: Path, window: subprocess.Popen) -> None:
+    """Without a debugging port: Ctrl+Enter, which runs the comparison, is
+    typed, and the report waited for on disk."""
+    time.sleep(10)
+    ImageGrab.grab().save(shots / "window.png")
+    (press_on_mac if sys.platform == "darwin" else press_on_windows)(window)
     wait_for("report", lambda: list(new.parent.glob("*.html")), 90, window)
     time.sleep(6)
-    subprocess.run(["screencapture", "-x", shots / "report.png"], check=True)
+    ImageGrab.grab().save(shots / "report.png")
 
 
 def check_window(p: Programs, shots: Path) -> str:
@@ -276,7 +343,17 @@ def check_window(p: Programs, shots: Path) -> str:
     }
     window = subprocess.Popen([p.path("prosediff-gui"), str(old), str(new)], env=env, cwd=p.work)
     try:
-        if sys.platform == "darwin":
+        by_keys = sys.platform == "darwin"  # its web view has no debugging port
+        if not by_keys:
+            try:
+                wait_for("web view", lambda: pages(port), 60, window)
+            except AssertionError:
+                # WebView2 opens none on GitHub's Windows Server 2025
+                # (actions/runner-images#14738); never the keys of a computer in use
+                by_keys = sys.platform == "win32" and "CI" in os.environ
+                if not by_keys:
+                    raise
+        if by_keys:
             compare_by_keys(new, shots, window)
         else:
             compare_in_page(port, shots, window)
@@ -287,7 +364,7 @@ def check_window(p: Programs, shots: Path) -> str:
         else:
             window.terminate()
         window.wait(30)
-    return "two files compared in the window, the report shown"
+    return f"two files compared in the window{' by keys' * by_keys}, the report shown"
 
 
 def forget_links() -> None:

@@ -86,13 +86,12 @@ jobs:
           name: executables-${{ matrix.name }}
           path: archive
       # a display, and what a desktop has and a server does not
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libgl1 libnss3 '^libasound2(t64)?$'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libgbm1 libgl1 libnss3 '^libasound2(t64)?$'
         if: runner.os == 'Linux'
       - shell: bash
         run: >
           ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1600x1200x24"' || '' }}
-          uv run --no-project --with playwright python -u executables/smoke_test.py
-          archive/prosediff_* --shots shots
+          uv run executables/smoke_test.py archive/prosediff_* --shots shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
