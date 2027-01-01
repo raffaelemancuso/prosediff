@@ -68,6 +68,11 @@ for files in (analysis.datas, analysis.binaries):
 # newer than the one of the system that builds (AppImage leaves them out too)
 SYSTEMS_OWN = {"libgbm.so.1", "libstdc++.so.6", "libgcc_s.so.1"}
 analysis.binaries[:] = [f for f in analysis.binaries if f[0] not in SYSTEMS_OWN]
+if sys.platform == "linux":
+    process = "PyQt6/Qt6/libexec/QtWebEngineProcess"
+    for files in (analysis.datas, analysis.binaries):
+        files[:] = [(f"{process}.program", *f[1:]) if f[0] == process else f for f in files]
+    analysis.datas.append((process, str(ROOT / "executables" / "qt_process.sh"), "DATA"))
 
 pyz = PYZ(analysis.pure)
 icon = str(PACKAGE / ("logo.ico" if sys.platform == "win32" else "logo.png"))

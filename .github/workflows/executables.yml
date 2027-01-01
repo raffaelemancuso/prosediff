@@ -88,6 +88,9 @@ jobs:
       # a display, and what a desktop has and a server does not
       - run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libgbm1 libgl1 libnss3 '^libasound2(t64)?$'
         if: runner.os == 'Linux'
+      # Ubuntu's own limit on the sandbox of web views, whatever GitHub sets
+      - run: sudo sysctl kernel.apparmor_restrict_unprivileged_userns=1
+        if: matrix.os == 'ubuntu-latest'
       - shell: bash
         run: >
           ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1600x1200x24"' || '' }}
@@ -96,4 +99,45 @@ jobs:
         if: always()
         with:
           name: shots-${{ matrix.os }}-${{ matrix.name }}
+          path: shots
+
+  # Linux with a display, graphics drivers and git, and nothing else of a
+  # desktop's: GitHub's machines have browsers, and the libraries these bring
+  # would hide those the program lacks.
+  try_bare:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:12
+            install: >
+              apt-get update && apt-get install -y --no-install-recommends
+              ca-certificates git libegl1 libgbm1 libgl1 xauth xvfb
+          - image: fedora:latest
+            install: >
+              dnf install -y git mesa-dri-drivers mesa-libEGL mesa-libGL mesa-libgbm
+              xorg-x11-server-Xvfb xorg-x11-xauth
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    env:
+      QTWEBENGINE_DISABLE_SANDBOX: 1 # a container does not allow the web view's
+    steps:
+      - run: ${{ matrix.install }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: executables-linux
+          path: archive
+      - run: >
+          xvfb-run -a -s "-screen 0 1600x1200x24"
+          uv run executables/smoke_test.py archive/prosediff_* --shots shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-${{ matrix.image == 'debian:12' && 'debian' || 'fedora' }}-linux
           path: shots
